@@ -1,0 +1,94 @@
+@import 'tailwindcss';
+
+/*
+ * Theme presets. A wedding picks one via `theme.preset`; the page wrapper sets
+ * data-theme, and every colour in the UI reads these variables. Adding a new
+ * template = adding a new block here.
+ */
+:root,
+[data-theme='ivory'] {
+  --w-surface: #ffffff;
+  --w-ivory: #f7f4ef;
+  --w-panel: #efece7;
+  --w-panel-alt: #e4dfd7;
+  --w-frame: #e6e3de;
+  --w-ink: #1c1b19;
+  --w-muted: #5f5a53;
+  --w-rule: #8f897f;
+  --w-accent: #1c1b19;
+  --w-accent-ink: #ffffff;
+  --w-danger: #9b2c2c;
+}
+
+@theme inline {
+  --color-surface: var(--w-surface);
+  --color-ivory: var(--w-ivory);
+  --color-panel: var(--w-panel);
+  --color-panel-alt: var(--w-panel-alt);
+  --color-frame: var(--w-frame);
+  --color-ink: var(--w-ink);
+  --color-muted: var(--w-muted);
+  --color-rule: var(--w-rule);
+  --color-accent: var(--w-accent);
+  --color-accent-ink: var(--w-accent-ink);
+  --color-danger: var(--w-danger);
+
+  --font-script: 'Arizonia', cursive;
+  --font-display: 'Cinzel Decorative', serif;
+  --font-sans: 'Raleway Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    /* Keep anchored sections clear of the fixed navbar. */
+    scroll-padding-top: 4.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    background-color: var(--w-surface);
+    color: var(--w-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--w-ink);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* A title flanked by dotted rules, used for section and panel headings. */
+  .ruled-title {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    text-align: center;
+  }
+  .ruled-title::before,
+  .ruled-title::after {
+    content: '';
+    flex: 1;
+    border-top: 3px dotted var(--w-rule);
+    opacity: 0.7;
+  }
+
+  /* The light photo frame from the design reference. */
+  .photo-frame {
+    border: 0.5rem solid var(--w-frame);
+    background: var(--w-frame);
+  }
+}

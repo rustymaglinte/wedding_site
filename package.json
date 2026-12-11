@@ -15,10 +15,13 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "db:up": "docker compose up -d db",
-    "start": "WEB_DIST_DIR=apps/web/dist NODE_ENV=production node apps/api/dist/server.js"
+    "start": "WEB_DIST_DIR=apps/web/dist NODE_ENV=production node apps/api/dist/server.js",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.0",
     "concurrently": "^10.1.0",
     "eslint": "^9.39.5",
     "eslint-plugin-jsx-a11y": "^6.10.2",

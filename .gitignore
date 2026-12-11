@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 coverage
+test-results
+playwright-report
+
+# Local design reference (not part of the product)
+template/
 
 # Generated Prisma client (rebuilt by `prisma generate` on install)
 apps/api/src/generated
