@@ -4,6 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
+  domainSchema,
   slugSchema,
   timezoneSchema,
   WEDDING_STATUSES,
@@ -12,6 +13,7 @@ import {
 import { Button, Field, FormAlert, Select, TextArea, TextInput } from '../../components/ui/form';
 import { ApiError } from '../../lib/api';
 import { useMe } from '../../lib/auth';
+import { runtimeConfig } from '../../lib/runtime-config';
 import { isoToZonedLocal, timeZoneLabel, zonedLocalToIso } from '../../lib/zoned-time';
 import { useDeleteWedding, useUpdateWedding } from './api';
 import { TimezoneSelect } from './TimezoneSelect';
@@ -22,6 +24,8 @@ const formSchema = z.object({
   partner1: z.string().trim().min(1, 'Required').max(120),
   partner2: z.string().trim().min(1, 'Required').max(120),
   slug: slugSchema,
+  /** '' = no custom domain. */
+  customDomain: z.union([z.literal(''), domainSchema]),
   headline: z.string().trim().max(200),
   status: z.enum(WEDDING_STATUSES),
   timezone: timezoneSchema,
@@ -31,6 +35,10 @@ const formSchema = z.object({
   mealOptions: z.string(),
 });
 type FormValues = z.infer<typeof formSchema>;
+
+/** The agency's own host, which custom domains point at. */
+const primaryHostname = () =>
+  runtimeConfig.primaryUrl ? new URL(runtimeConfig.primaryUrl).host : window.location.host;
 
 const STATUS_HELP: Record<(typeof WEDDING_STATUSES)[number], string> = {
   DRAFT: 'Only your team can preview the site. Guests can’t open it or RSVP.',
@@ -42,6 +50,7 @@ const toFormValues = (w: WeddingDetailDto): FormValues => ({
   partner1: w.partner1,
   partner2: w.partner2,
   slug: w.slug,
+  customDomain: w.customDomain ?? '',
   headline: w.headline ?? '',
   status: w.status,
   timezone: w.timezone,
@@ -72,6 +81,7 @@ export function WeddingDetailsPage() {
         partner1: v.partner1,
         partner2: v.partner2,
         slug: v.slug,
+        customDomain: v.customDomain || null,
         headline: v.headline || null,
         status: v.status,
         timezone: v.timezone,
@@ -163,6 +173,29 @@ export function WeddingDetailsPage() {
                 aria-describedby={describedBy}
                 aria-invalid={invalid}
                 {...register('slug')}
+              />
+            )}
+          </Field>
+          <Field
+            label="Custom domain (optional)"
+            error={errors.customDomain?.message}
+            hint={
+              <>
+                The couple’s own address, e.g. <strong>angelinaandbrad.com</strong>. Point the
+                domain’s DNS (CNAME) at {primaryHostname()} and add it to the hosting service.
+                Invite links and QR codes then use this domain. See the deployment guide.
+              </>
+            }
+          >
+            {({ id, describedBy, invalid }) => (
+              <TextInput
+                id={id}
+                aria-describedby={describedBy}
+                aria-invalid={invalid}
+                placeholder="angelinaandbrad.com"
+                autoComplete="off"
+                spellCheck={false}
+                {...register('customDomain')}
               />
             )}
           </Field>

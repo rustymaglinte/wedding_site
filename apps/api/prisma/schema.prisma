@@ -98,6 +98,8 @@ enum MemberRole {
 model Wedding {
   id               String        @id @default(cuid())
   slug             String        @unique
+  /// Optional own domain (paid upgrade), e.g. "angelinaandbrad.com"; the site is served at its root.
+  customDomain     String?       @unique
   partner1         String
   partner2         String
   headline         String?

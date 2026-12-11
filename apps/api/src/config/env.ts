@@ -38,6 +38,20 @@ const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   /** Public base URL of the bucket, e.g. https://photos.yourdomain.com */
   S3_PUBLIC_URL: z.string().url().optional(),
+
+  // ── Monitoring ────────────────────────────────────────────────────────────
+  /** Sentry DSN; error tracking is off when unset. Also handed to the browser app. */
+  SENTRY_DSN: z.string().url().optional(),
+  /** e.g. production / staging. Defaults to NODE_ENV. */
+  SENTRY_ENVIRONMENT: z.string().optional(),
+  /** Requests per IP per 5 minutes across the whole API (abuse guard). */
+  API_RATE_LIMIT: z.coerce.number().int().positive().default(600),
+
+  // ── Database backups (scripts/backup) ─────────────────────────────────────
+  /** Private bucket for backups (never the public photo bucket). Uses the S3_* credentials. */
+  BACKUP_S3_BUCKET: z.string().min(1).optional(),
+  BACKUP_PREFIX: z.string().default('backups/'),
+  BACKUP_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -50,8 +64,13 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   }
   const env = parsed.data;
   const problems: string[] = [];
-  if (env.NODE_ENV === 'production' && !env.EMAIL_SERVER) {
-    problems.push('EMAIL_SERVER: required in production (sign-in links are emailed)');
+  if (env.NODE_ENV === 'production') {
+    if (!env.EMAIL_SERVER) {
+      problems.push('EMAIL_SERVER: required in production (sign-in links are emailed)');
+    }
+    if (!env.PUBLIC_URL) {
+      problems.push('PUBLIC_URL: required in production (links in emails, previews and exports)');
+    }
   }
   if (env.STORAGE_DRIVER === 's3') {
     for (const key of [

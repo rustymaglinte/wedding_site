@@ -13,8 +13,10 @@ import { NavBar, type NavItem } from './sections/NavBar';
 import { Sponsors } from './sections/Sponsors';
 import { Story } from './sections/Story';
 
-export function WeddingPage() {
-  const { slug = '' } = useParams();
+/** A wedding site, by `/w/:slug` or (on a couple's own domain) the `slug` prop. */
+export function WeddingPage({ slug: slugProp }: { slug?: string }) {
+  const params = useParams();
+  const slug = slugProp ?? params.slug ?? '';
   const { data: wedding, error, isPending, refetch } = useWedding(slug);
 
   const names = wedding ? `${wedding.partner1} & ${wedding.partner2}` : null;

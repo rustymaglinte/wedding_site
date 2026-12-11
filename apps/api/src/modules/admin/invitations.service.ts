@@ -144,10 +144,15 @@ export class InvitationsService {
   async exportCsv(weddingId: string, baseUrl: string): Promise<string> {
     const wedding = await this.db.wedding.findUnique({
       where: { id: weddingId },
-      select: { slug: true },
+      select: { slug: true, customDomain: true },
     });
     if (!wedding) throw notFound('Wedding not found');
     const { invitations } = await this.list(weddingId);
+    // Weddings with their own domain get links on that domain.
+    const linkFor = (code: string) =>
+      wedding.customDomain
+        ? `https://${wedding.customDomain}/rsvp?code=${code}`
+        : `${baseUrl}/w/${wedding.slug}/rsvp?code=${code}`;
 
     const header = [
       'household',
@@ -172,7 +177,7 @@ export class InvitationsService {
         inv.allowPlusOne ? 'yes' : 'no',
         inv.email ?? '',
         inv.code,
-        `${baseUrl}/w/${wedding.slug}/rsvp?code=${inv.code}`,
+        linkFor(inv.code),
         inv.status,
         attending.map((g) => g.name).join('; '),
         inv.guests

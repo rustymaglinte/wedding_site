@@ -1,9 +1,24 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 
-/** The personal link printed/sent to a household; it opens the RSVP with the code filled in. */
-export function inviteUrl(slug: string, code: string): string {
-  return `${window.location.origin}/w/${slug}/rsvp?code=${code}`;
+interface SiteRef {
+  slug: string;
+  customDomain?: string | null;
+}
+
+/** The wedding site's address, e.g. "angelinaandbrad.com" or "weddings.agency.com/w/slug". */
+export function siteAddress(site: SiteRef): string {
+  return site.customDomain ?? `${window.location.host}/w/${site.slug}`;
+}
+
+/**
+ * The personal link printed/sent to a household; it opens the RSVP with the code
+ * filled in. Uses the couple's own domain when they have one.
+ */
+export function inviteUrl(site: SiteRef, code: string): string {
+  return site.customDomain
+    ? `https://${site.customDomain}/rsvp?code=${code}`
+    : `${window.location.origin}/w/${site.slug}/rsvp?code=${code}`;
 }
 
 /** PNG data URL of a QR code for `text` (generated in the browser; nothing is uploaded). */

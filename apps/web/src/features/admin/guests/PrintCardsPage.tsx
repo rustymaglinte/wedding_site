@@ -3,7 +3,7 @@ import { useParams } from 'react-router';
 import QRCode from 'qrcode';
 import { Button, FormAlert } from '../../../components/ui/form';
 import { useInvitations, useWeddingDetail } from '../api';
-import { inviteUrl } from '../invite-link';
+import { inviteUrl, siteAddress } from '../invite-link';
 
 /**
  * Printable sheet of invite cards (household, QR code, code, link) for the
@@ -16,25 +16,25 @@ export function PrintCardsPage() {
   const list = useInvitations(weddingId);
   const [qrs, setQrs] = useState<Record<string, string>>({});
 
-  const slug = wedding.data?.slug;
+  const site = wedding.data;
   const invitations = useMemo(() => list.data?.invitations ?? [], [list.data]);
 
   useEffect(() => {
-    if (!slug || invitations.length === 0) return;
+    if (!site || invitations.length === 0) return;
     let cancelled = false;
     void Promise.all(
       invitations.map(
         async (inv) =>
           [
             inv.id,
-            await QRCode.toDataURL(inviteUrl(slug, inv.code), { width: 300, margin: 1 }),
+            await QRCode.toDataURL(inviteUrl(site, inv.code), { width: 300, margin: 1 }),
           ] as const,
       ),
     ).then((entries) => !cancelled && setQrs(Object.fromEntries(entries)));
     return () => {
       cancelled = true;
     };
-  }, [slug, invitations]);
+  }, [site, invitations]);
 
   useEffect(() => {
     if (wedding.data)
@@ -47,7 +47,7 @@ export function PrintCardsPage() {
 
   const w = wedding.data;
   const ready = invitations.every((inv) => qrs[inv.id]);
-  const siteUrl = `${window.location.host}/w/${w.slug}`;
+  const siteUrl = siteAddress(w);
 
   return (
     <div className="bg-white text-ink">

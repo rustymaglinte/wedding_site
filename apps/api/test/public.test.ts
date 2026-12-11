@@ -385,3 +385,78 @@ describe('SPA serving with link previews', () => {
     expect(api.body).toEqual({ error: 'Not found' });
   });
 });
+
+describe('runtime config and custom domains', () => {
+  const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'web-dist-'));
+  fs.writeFileSync(
+    path.join(distDir, 'index.html'),
+    '<html><head><meta name="description" content="x" /><title>App</title></head><body></body></html>',
+  );
+  const site = createTestContext({
+    WEB_DIST_DIR: distDir,
+    PUBLIC_URL: 'https://weddings.agency.test',
+    AGENCY_NAME: 'Bloom & Co',
+    SENTRY_DSN: 'https://abc@o1.ingest.sentry.io/1',
+  });
+
+  afterAll(async () => {
+    await site.db.$disconnect();
+    fs.rmSync(distDir, { recursive: true, force: true });
+  });
+
+  const config = (html: string) => {
+    const match = /<meta name="app-config" content="([^"]*)"/.exec(html);
+    return JSON.parse(match![1]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&')) as Record<
+      string,
+      unknown
+    >;
+  };
+
+  it('hands runtime settings to the browser and never caches HTML', async () => {
+    const res = await request(site.app).get('/admin');
+    expect(res.headers['cache-control']).toBe('no-cache');
+    expect(config(res.text)).toEqual({
+      agencyName: 'Bloom & Co',
+      environment: 'test',
+      sentryDsn: 'https://abc@o1.ingest.sentry.io/1',
+      primaryUrl: 'https://weddings.agency.test',
+    });
+  });
+
+  it('serves a couple’s own domain at its root', async () => {
+    const { wedding } = await createWeddingFixture(db);
+    await db.wedding.update({ where: { id: wedding.id }, data: { customDomain: 'anaandben.com' } });
+
+    const home = await request(site.app).get('/').set('Host', 'anaandben.com');
+    expect(home.status).toBe(200);
+    expect(home.text).toContain('<title>Ana &amp; Ben — Wedding</title>');
+    expect(home.text).toContain('<meta property="og:url" content="https://anaandben.com/" />');
+    expect(config(home.text).siteSlug).toBe('ana-ben');
+
+    const rsvp = await request(site.app).get('/rsvp?code=AAAA-2222').set('Host', 'anaandben.com');
+    expect(config(rsvp.text).siteSlug).toBe('ana-ben');
+
+    // Old /w/ links move to the custom domain's root; agency pages go to the main domain.
+    const old = await request(site.app)
+      .get('/w/ana-ben/rsvp?code=AAAA-2222')
+      .set('Host', 'anaandben.com');
+    expect(old.status).toBe(301);
+    expect(old.headers.location).toBe('/rsvp?code=AAAA-2222');
+    const admin = await request(site.app).get('/admin/weddings').set('Host', 'anaandben.com');
+    expect(admin.status).toBe(302);
+    expect(admin.headers.location).toBe('https://weddings.agency.test/admin/weddings');
+
+    // The agency's own domain is unaffected.
+    const main = await request(site.app).get('/').set('Host', 'weddings.agency.test');
+    expect(config(main.text).siteSlug).toBeUndefined();
+  });
+
+  it('ignores unknown and archived domains', async () => {
+    const { wedding } = await createWeddingFixture(db, { status: 'ARCHIVED' });
+    await db.wedding.update({ where: { id: wedding.id }, data: { customDomain: 'over.com' } });
+    for (const host of ['over.com', 'nobody.com']) {
+      const res = await request(site.app).get('/').set('Host', host);
+      expect(config(res.text).siteSlug).toBeUndefined();
+    }
+  });
+});

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { isRouteErrorResponse, useRouteError } from 'react-router';
+import { reportError } from '../lib/monitoring';
 
 export function StatusPage({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -31,6 +32,7 @@ export function NotFoundPage() {
 export function RouteErrorPage() {
   const error = useRouteError();
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFoundPage />;
+  reportError(error);
   return (
     <StatusPage title="Something went wrong">
       <p>Please refresh the page. If the problem continues, try again in a few minutes.</p>

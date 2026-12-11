@@ -4,6 +4,7 @@ import type { InvitationViewDto, PublicWeddingDto } from '@wedding/shared';
 import { Button } from '../../components/ui/form';
 import { ApiError } from '../../lib/api';
 import { formatLongDate } from '../../lib/dates';
+import { weddingPath } from '../../lib/runtime-config';
 import { useInvitation, useVerifyCode } from './api';
 import { CodeForm } from './CodeForm';
 import { RsvpForm } from './RsvpForm';
@@ -29,7 +30,7 @@ export function RsvpSection({ wedding }: { wedding: PublicWeddingDto }) {
     if (handledLink.current || !linkCode || invitation.isPending) return;
     handledLink.current = true;
     sectionRef.current?.scrollIntoView({ block: 'start' });
-    const done = () => navigate({ pathname: `/w/${slug}`, hash: 'rsvp' }, { replace: true });
+    const done = () => navigate({ pathname: weddingPath(slug), hash: 'rsvp' }, { replace: true });
     verify.mutate(linkCode, {
       onSuccess: done,
       onError: (err) => {

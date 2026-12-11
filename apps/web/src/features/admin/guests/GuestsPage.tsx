@@ -221,7 +221,7 @@ export function GuestList({
                   <td className="whitespace-nowrap px-4 py-3">
                     <span className="font-mono tracking-wider">{inv.code}</span>
                     <CopyButton
-                      text={inviteUrl(wedding.slug, inv.code)}
+                      text={inviteUrl(wedding, inv.code)}
                       label="Copy link"
                       className="block text-xs font-semibold text-muted underline-offset-4 hover:text-ink hover:underline"
                     />
@@ -276,7 +276,7 @@ export function GuestList({
         {selected && (
           <InvitationDetails
             weddingId={wedding.id}
-            slug={wedding.slug}
+            site={wedding}
             timezone={wedding.timezone}
             invitation={selected}
             permissions={permissions}

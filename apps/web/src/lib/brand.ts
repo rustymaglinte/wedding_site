@@ -1,2 +1,4 @@
-/** Agency name shown in the admin, sign-in pages and public footers. */
-export const AGENCY_NAME = import.meta.env.VITE_AGENCY_NAME ?? 'Wedding Agency';
+import { runtimeConfig } from './runtime-config';
+
+/** Agency name shown in the admin, sign-in pages and public footers (from AGENCY_NAME). */
+export const AGENCY_NAME = runtimeConfig.agencyName;

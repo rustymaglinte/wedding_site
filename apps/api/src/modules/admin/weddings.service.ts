@@ -27,6 +27,7 @@ export function toWeddingDetail(w: WeddingRow): WeddingDetailDto {
     theme: (w.theme ?? {}) as Record<string, unknown>,
     heroImageId: w.heroImageId,
     entourageImageId: w.entourageImageId,
+    customDomain: w.customDomain,
     createdAt: w.createdAt.toISOString(),
     updatedAt: w.updatedAt.toISOString(),
   };
@@ -37,6 +38,7 @@ export class WeddingsService {
   constructor(
     private readonly db: Db,
     private readonly storage?: Storage,
+    private readonly options: { primaryHost?: string | null; onDomainChange?: () => void } = {},
   ) {
     this.content = new ContentService(db);
   }
@@ -87,6 +89,7 @@ export class WeddingsService {
     if (!existing) throw notFound('Wedding not found');
     if (input.slug && input.slug !== existing.slug) await this.assertSlugFree(input.slug);
     await this.content.assertOwnMedia(id, [input.heroImageId, input.entourageImageId]);
+    if (input.customDomain) await this.assertDomainFree(id, input.customDomain);
 
     const { rsvpDeadline, theme, ...rest } = input;
     const wedding = await this.db.wedding.update({
@@ -99,6 +102,8 @@ export class WeddingsService {
         ...(theme !== undefined && { theme: theme as Prisma.InputJsonValue }),
       },
     });
+    if (input.customDomain !== undefined || input.slug || input.status)
+      this.options.onDomainChange?.();
     return toWeddingDetail(wedding);
   }
 
@@ -110,6 +115,18 @@ export class WeddingsService {
     });
     await this.db.wedding.delete({ where: { id } });
     await Promise.all(files.map((f) => this.storage?.delete(f.storageKey!).catch(() => undefined)));
+  }
+
+  private async assertDomainFree(weddingId: string, domain: string) {
+    if (domain === this.options.primaryHost) {
+      throw conflict('That’s the agency’s own domain. Use the couple’s own domain instead.');
+    }
+    const taken = await this.db.wedding.findUnique({
+      where: { customDomain: domain },
+      select: { id: true },
+    });
+    if (taken && taken.id !== weddingId)
+      throw conflict(`${domain} is already used by another wedding`);
   }
 
   private async assertSlugFree(slug: string) {

@@ -7,7 +7,7 @@ import { ConfirmButton, CopyButton, RsvpStatusBadge } from '../ui';
 
 interface Props {
   weddingId: string;
-  slug: string;
+  site: { slug: string; customDomain: string | null };
   timezone: string;
   invitation: AdminInvitationDto;
   permissions: { edit: boolean; delete: boolean };
@@ -18,7 +18,7 @@ interface Props {
 /** One household: invite link + QR, everyone's answers, messages, and actions. */
 export function InvitationDetails({
   weddingId,
-  slug,
+  site,
   timezone,
   invitation,
   permissions,
@@ -27,7 +27,7 @@ export function InvitationDetails({
 }: Props) {
   const regenerate = useRegenerateCode(weddingId);
   const remove = useDeleteInvitation(weddingId);
-  const link = inviteUrl(slug, invitation.code);
+  const link = inviteUrl(site, invitation.code);
   const qr = useQrDataUrl(link);
 
   return (

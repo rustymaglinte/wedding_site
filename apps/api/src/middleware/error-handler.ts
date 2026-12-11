@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import * as Sentry from '@sentry/node';
 import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import type { ApiErrorBody } from '@wedding/shared';
@@ -51,5 +52,11 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   }
 
   req.log.error({ err }, 'Unhandled error');
+  // Report unexpected errors (no-op unless SENTRY_DSN is set), tagged with the request id.
+  Sentry.withScope((scope) => {
+    scope.setTag('request_id', String(req.id));
+    scope.setContext('request', { method: req.method, path: req.path });
+    Sentry.captureException(err);
+  });
   res.status(500).json({ error: 'Internal server error' } satisfies ApiErrorBody);
 };

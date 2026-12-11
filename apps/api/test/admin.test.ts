@@ -343,3 +343,45 @@ describe('agency team (admin only)', () => {
     expect(await db.session.count({ where: { userId: bossUser.id } })).toBe(0);
   });
 });
+
+describe('custom domains', () => {
+  it('saves a normalised domain, uses it in exported links, and keeps domains unique', async () => {
+    const { wedding } = await createWeddingFixture(db);
+    const { wedding: other } = await createWeddingFixture(db, { slug: 'other' });
+
+    const res = await staff
+      .patch(`/api/admin/weddings/${wedding.id}`)
+      .send({ customDomain: 'https://AnaAndBen.com/' });
+    expect(res.status).toBe(200);
+    expect(res.body.customDomain).toBe('anaandben.com');
+
+    const csv = await staff.get(`/api/admin/weddings/${wedding.id}/invitations.csv`);
+    expect(csv.text).toContain('https://anaandben.com/rsvp?code=AAAA-2222');
+
+    const dup = await staff
+      .patch(`/api/admin/weddings/${other.id}`)
+      .send({ customDomain: 'anaandben.com' });
+    expect(dup.status).toBe(409);
+    expect(
+      (await staff.patch(`/api/admin/weddings/${wedding.id}`).send({ customDomain: 'nope' }))
+        .status,
+    ).toBe(400);
+
+    const cleared = await staff
+      .patch(`/api/admin/weddings/${wedding.id}`)
+      .send({ customDomain: null });
+    expect(cleared.body.customDomain).toBeNull();
+  });
+
+  it('refuses the agency’s own domain', async () => {
+    const ctx = createTestContext({ PUBLIC_URL: 'https://weddings.agency.test' });
+    const { agent } = await signedInAgent(ctx.app, ctx.db, { email: 'x@agency.test' });
+    const { wedding } = await createWeddingFixture(ctx.db, { slug: 'own' });
+    const res = await agent
+      .patch(`/api/admin/weddings/${wedding.id}`)
+      .send({ customDomain: 'weddings.agency.test' });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/agency’s own domain/);
+    await ctx.db.$disconnect();
+  });
+});

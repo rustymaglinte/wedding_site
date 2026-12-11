@@ -47,6 +47,7 @@ export class S3Storage implements Storage {
     this.client = new S3Client({
       endpoint: options.endpoint,
       region: options.region,
+      forcePathStyle: Boolean(options.endpoint), // R2 / MinIO style endpoints
       credentials: { accessKeyId: options.accessKeyId, secretAccessKey: options.secretAccessKey },
     });
   }

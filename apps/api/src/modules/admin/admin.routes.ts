@@ -21,6 +21,7 @@ import {
 } from '@wedding/shared';
 import type { Env } from '../../config/env';
 import { badRequest } from '../../lib/errors';
+import { primaryHost, type DomainResolver } from '../../lib/domains';
 import type { Db } from '../../lib/prisma';
 import type { Storage } from '../../lib/storage';
 import { validateBody } from '../../middleware/validate';
@@ -57,7 +58,7 @@ type WI = W & { invitationId: string };
  *   STAFF  – all weddings, guests and couple access
  *   CLIENT – reserved for the couple dashboard (Phase 4); no admin routes yet
  */
-export function createAdminRouter(env: Env, db: Db, storage: Storage) {
+export function createAdminRouter(env: Env, db: Db, storage: Storage, domains?: DomainResolver) {
   const router = Router();
   const content = new ContentService(db);
   const media = new MediaService(db, storage);
@@ -69,7 +70,10 @@ export function createAdminRouter(env: Env, db: Db, storage: Storage) {
         ? cb(null, true)
         : cb(badRequest('Please upload a JPG, PNG or WebP photo.')),
   });
-  const weddings = new WeddingsService(db, storage);
+  const weddings = new WeddingsService(db, storage, {
+    primaryHost: primaryHost(env),
+    onDomainChange: () => domains?.clear(),
+  });
   const invitations = new InvitationsService(db);
   const people = new PeopleService(db);
   const staff = requireRole('ADMIN', 'STAFF');

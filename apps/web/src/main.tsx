@@ -9,6 +9,9 @@ import '@fontsource-variable/raleway';
 import './styles/index.css';
 import { router } from './router';
 import { ApiError } from './lib/api';
+import { initMonitoring } from './lib/monitoring';
+
+void initMonitoring();
 
 const queryClient = new QueryClient({
   defaultOptions: {

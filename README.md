@@ -4,8 +4,8 @@ A done-for-you wedding website platform (working name: **Wedding Agency**). The 
 edits each couple's site, couples see their RSVPs in a dashboard, and guests RSVP with a personal
 invite code.
 
-> **Status:** Phases 0–4 are complete (foundation, API + database, public site, agency admin,
-> couple dashboard). Phase 5 (production hardening) is next.
+> **Status:** All phases (0–5) are complete. To go live, follow
+> **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** (Railway, Resend, Cloudflare R2, Sentry).
 
 ## Repository layout
 
@@ -64,8 +64,8 @@ The public site design follows the reference template (kept locally in the git-i
 | `npm start`         | Run the production build: API + SPA on one port       |
 | `npm run format`    | Prettier                                              |
 
-Database scripts (`-w @wedding/api`): `db:migrate`, `db:deploy`, `db:seed`, `db:reset`,
-`db:studio`.
+Database and ops scripts (`-w @wedding/api`): `db:migrate`, `db:deploy`, `db:seed`, `db:reset`,
+`db:studio`, `db:backup`, `admin:create -- <email> ["Name"]`.
 
 CI (`.github/workflows/ci.yml`) runs format check, lint, typecheck, tests (with a Postgres
 service) and build on every PR.
@@ -120,6 +120,10 @@ Couples sign in the same way as staff (emailed link) and land on their wedding:
 | `S3_REGION`                                             | no           | Default `auto` (R2)                                        |
 | `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | with s3      | Bucket and API token                                       |
 | `S3_PUBLIC_URL`                                         | with s3      | Public bucket URL, e.g. `https://photos.example.com`       |
+| `SENTRY_DSN`                                            | no           | Error tracking (server and browser)                        |
+| `API_RATE_LIMIT`                                        | no           | API requests per IP per 5 min (default 600)                |
+| `BACKUP_S3_BUCKET`                                      | for backups  | **Private** bucket for `npm run db:backup`                 |
+| `BACKUP_RETENTION_DAYS`                                 | no           | Default 30                                                 |
 
 ## Public API
 
@@ -141,4 +145,5 @@ Couples sign in the same way as staff (emailed link) and land on their wedding:
 3. **Auth + agency admin** ✅: sign-in, roles, weddings, guests/codes/import/QR, access, team,
    content editors, photo uploads, theme picker
 4. **Couple dashboard** ✅: RSVP summary, guest list, messages, CSV export, RSVP email notifications
-5. **Production hardening**: Railway deploy, backups, Sentry, custom domains
+5. **Production hardening** ✅: Docker image, Railway config with release migrations, request ids,
+   Sentry, compression, API rate limit, dependency audit, daily backups to R2, couple custom domains

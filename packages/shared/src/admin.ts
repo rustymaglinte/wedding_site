@@ -29,6 +29,30 @@ export const slugSchema = z
   .max(60, 'At most 60 characters')
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and single hyphens');
 
+/**
+ * A bare hostname like "angelinaandbrad.com" or "www.ivyandnoah.ph". Accepts a
+ * pasted URL ("https://Example.com/") and normalises it.
+ */
+export const domainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .transform((v) =>
+    v
+      .replace(/^https?:\/\//, '')
+      .replace(/\/.*$/, '')
+      .replace(/\.$/, ''),
+  )
+  .pipe(
+    z
+      .string()
+      .max(253)
+      .regex(
+        /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/,
+        'Enter a domain like angelinaandbrad.com',
+      ),
+  );
+
 export const timezoneSchema = z.string().refine((tz) => {
   try {
     new Intl.DateTimeFormat('en', { timeZone: tz });
@@ -64,6 +88,8 @@ export const updateWeddingSchema = z
     /** Photo ids from this wedding's library (or null to clear). */
     heroImageId: z.string().min(1).nullable(),
     entourageImageId: z.string().min(1).nullable(),
+    /** Own domain (paid upgrade); null to remove. */
+    customDomain: domainSchema.nullable(),
   })
   .partial();
 export type UpdateWeddingInput = z.input<typeof updateWeddingSchema>;
@@ -102,6 +128,7 @@ export interface WeddingDetailDto {
   theme: Record<string, unknown>;
   heroImageId: string | null;
   entourageImageId: string | null;
+  customDomain: string | null;
   createdAt: string;
   updatedAt: string;
 }
