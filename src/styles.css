@@ -1,0 +1,176 @@
+.nav-container {
+  font-family: 'Cinzel Decorative', cursive;
+  color: #fff;
+  margin: 1rem 4rem 0 2rem;
+}
+
+.nav-content {
+  color: #fff;
+}
+
+.nav-button {
+  background-color: #fff;
+  color: #000;
+  border-radius: 1rem;
+  border-style: solid;
+  border-color: #fff;
+  width: 5rem;
+  height: 3rem;
+}
+
+.nav-button:hover {
+  background-color: #cfcfcf;
+  border-color: #cfcfcf;
+}
+
+.home-container {
+  width: 100%;
+  height: 48rem;
+  background-image: url(../images/weddingBG3.jpg);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+
+}
+
+h2.home {
+  font-family: 'Great Vibes', cursive;
+  text-align: center;
+  color: #fff;
+  margin: 0 8rem 0 2rem;
+}
+
+h4.home {
+  font-family: 'Great Vibes', cursive;
+  text-align: center;
+  color: #fff;
+  margin: 0 8rem 0 2rem;
+}
+
+@media (min-width: 442px) {
+  h1.home {
+    font-family: 'Great Vibes', cursive;
+    font-size: 500%;
+    padding-top: 2rem;
+    text-align: center;
+    transform: rotate(-10deg);
+    margin: 0 8rem 0 2rem;
+    color: #dfdfdf;
+  }
+}
+
+@media (max-width: 442px) {
+  h1.home {
+    font-family: 'Great Vibes', cursive;
+    font-size: 350%;
+    padding-top: 2rem;
+    text-align: center;
+    transform: rotate(-10deg);
+    margin: 0 8rem 0 2rem;
+    color: #dfdfdf;
+  }
+}
+
+.invitation {
+  width: 80%;
+  height: auto;
+  margin-top: 12rem;
+  margin-left: 3rem;
+  font-family: 'Cinzel Decorative', cursive;
+  color: #fff;
+}
+
+.story-container {
+  margin-top: 2rem;
+  padding: 3rem;
+  font-family: 'Cinzel Decorative', cursive;
+  width: 100%;
+  max-width: 100%;
+}
+
+p.story {
+  margin-top: 2rem;
+}
+
+img.story {
+  width: 100%;
+  margin-bottom: 2rem;
+}
+
+img.proposal {
+  width: 100%;
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+}
+
+.sunflower {
+  width: 70%;
+  height: 10rem;
+  opacity: 50%;
+}
+
+.guest-container {
+  padding: 3rem;
+  width: 100%;
+  max-width: 100%;
+  background-color: #ededed;
+}
+
+.guest-title {
+  font-family: 'Great Vibes', cursive;
+  margin-top: 2rem;
+}
+
+.guest-name {
+  font-family: 'Cinzel Decorative', cursive;
+  text-align: center;
+}
+
+.rsvp-container {
+  font-family: 'Cinzel Decorative', cursive;
+  margin: 5rem 20% 5rem 20%;
+  width: auto;
+}
+
+.rsvp-title {
+  margin-top: 2rem;
+}
+
+input[type="text"] {
+  width: 100%;
+  height: 100%;
+}
+
+input[type="email"] {
+  width: 100%;
+  height: 100%;
+}
+
+textarea[type="text"] {
+  width: 100%;
+  height: 100%;
+}
+
+.rsvp-button {
+  margin-top: 2rem;
+  text-align: center;
+  border-radius: 1rem;
+}
+
+.submit-button {
+  margin-top: 2rem;
+  width: 10rem;
+  height: 3rem;
+  text-align: center;
+  border-radius: 1rem;
+}
+
+.submit-button:hover {
+  background-color: #cfcfcf;
+}
+
+.new-content {
+  height: 50rem;
+  width: auto;
+  font-family: 'Great Vibes', cursive;
+}
