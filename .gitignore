@@ -13,6 +13,9 @@ dist-ssr
 *.local
 coverage
 
+# Generated Prisma client (rebuilt by `prisma generate` on install)
+apps/api/src/generated
+
 # Env files (never commit secrets)
 .env
 .env.*

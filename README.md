@@ -1,16 +1,20 @@
 # Wedding Platform
 
-A done-for-you wedding website platform. The agency builds and edits each couple's site,
-couples see their RSVPs in a dashboard, and guests RSVP with a personal invite code.
+A done-for-you wedding website platform (working name: **Wedding Agency**). The agency builds and
+edits each couple's site, couples see their RSVPs in a dashboard, and guests RSVP with a personal
+invite code.
 
-> **Status:** Phase 0 (foundation) is complete. See the roadmap below.
+> **Status:** Phases 0 (foundation) and 1 (API + database) are complete. See the roadmap below.
 
 ## Repository layout
 
 ```
 apps/web         Vite + React + TypeScript SPA (public wedding sites, admin, couple dashboard)
-apps/api         Express + TypeScript API; also serves the built SPA in production
-packages/shared  zod schemas and types shared by web and api
+apps/api         Express + TypeScript API + Prisma; also serves the built SPA in production
+  prisma/          schema, migrations, demo seed
+  src/modules/     feature modules (routes → service → Prisma)
+  test/            integration tests against a real Postgres
+packages/shared  zod schemas and API types shared by web and api
 ```
 
 ## Getting started
@@ -18,11 +22,17 @@ packages/shared  zod schemas and types shared by web and api
 Requirements: Node 22+, Docker (for Postgres).
 
 ```bash
-npm install
-cp .env.example apps/api/.env
-npm run db:up          # start Postgres (used from Phase 1 onward)
-npm run dev            # web on http://localhost:5173 (proxies /api to :3000), api on :3000
+npm install                                    # also generates the Prisma client
+cp .env.example apps/api/.env                  # then set AUTH_SECRET (openssl rand -base64 32)
+npm run db:up                                  # start Postgres in Docker
+docker compose exec db psql -U wedding -c "CREATE DATABASE wedding_test;"   # once, for tests
+npm run db:migrate -w @wedding/api             # apply migrations
+npm run db:seed -w @wedding/api                # demo data: Angelina & Brad
+npm run dev                                    # web :5173 (proxies /api), api :3000
 ```
+
+The seed creates an agency admin (`ADMIN_EMAIL`) and the demo wedding at `/w/angelina-brad`,
+with invite codes `ANGB-2345` (household of 2), `BRAD-6789` (plus-one allowed) and `CTHD-2727`.
 
 ## Scripts (run from the repo root)
 
@@ -31,17 +41,33 @@ npm run dev            # web on http://localhost:5173 (proxies /api to :3000), a
 | `npm run dev`       | Start web and api in watch mode                       |
 | `npm run lint`      | ESLint (TypeScript, React Hooks, jsx-a11y)            |
 | `npm run typecheck` | `tsc --noEmit` in every workspace                     |
-| `npm test`          | Vitest in every workspace                             |
+| `npm test`          | Vitest in every workspace (api tests need Postgres)   |
 | `npm run build`     | Build web (`apps/web/dist`) and api (`apps/api/dist`) |
 | `npm start`         | Run the production build: API + SPA on one port       |
 | `npm run format`    | Prettier                                              |
 
-CI (`.github/workflows/ci.yml`) runs format check, lint, typecheck, tests and build on every PR.
+Database scripts (`-w @wedding/api`): `db:migrate`, `db:deploy`, `db:seed`, `db:reset`,
+`db:studio`.
+
+CI (`.github/workflows/ci.yml`) runs format check, lint, typecheck, tests (with a Postgres
+service) and build on every PR.
+
+## Public API
+
+| Method   | Path                                            | Notes                                  |
+| -------- | ----------------------------------------------- | -------------------------------------- |
+| `GET`    | `/api/public/weddings/:slug`                    | Published weddings only                |
+| `POST`   | `/api/public/weddings/:slug/invitations/verify` | `{ code }`, rate-limited, sets cookie  |
+| `GET`    | `/api/public/weddings/:slug/invitation`         | Unlocked invitation, or `null`         |
+| `DELETE` | `/api/public/weddings/:slug/invitation`         | Clears invite cookie                   |
+| `PUT`    | `/api/public/weddings/:slug/rsvp`               | Needs invite cookie; replaces answers  |
+| `GET`    | `/w/:slug`                                      | SPA with per-wedding link-preview tags |
+| `GET`    | `/healthz`                                      | Checks the database                    |
 
 ## Roadmap
 
 0. **Foundation** ✅: monorepo, TypeScript, lint/format/test, CI, Docker Postgres
-1. **API + DB**: Prisma schema, seed, public wedding endpoint, invite-code RSVP
+1. **API + DB** ✅: Prisma schema, seed, public wedding endpoint, invite-code RSVP, link previews
 2. **Public site rebuild**: data-driven, themed, Tailwind, accessible RSVP flow
 3. **Auth + agency admin**: Auth.js (magic link + Google), wedding/guest management
 4. **Couple dashboard**: RSVP summary, guest table, CSV export, notifications

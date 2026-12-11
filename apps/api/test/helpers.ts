@@ -1,0 +1,112 @@
+import { createApp } from '../src/app';
+import { loadEnv, type Env } from '../src/config/env';
+import { createPrisma, type Db } from '../src/lib/prisma';
+
+export function testEnv(overrides: Record<string, string> = {}): Env {
+  return loadEnv({
+    NODE_ENV: 'test',
+    DATABASE_URL: process.env.DATABASE_URL,
+    AUTH_SECRET: 'test-secret-that-is-at-least-32-characters-long',
+    // High by default so the suite isn't throttled; the rate-limit test overrides it.
+    INVITE_VERIFY_LIMIT: '1000',
+    ...overrides,
+  });
+}
+
+export function createTestContext(overrides: Record<string, string> = {}) {
+  const env = testEnv(overrides);
+  const db = createPrisma(env.DATABASE_URL);
+  const app = createApp({ env, db });
+  return { env, db, app };
+}
+
+/** Empties every application table (fast, keeps the schema and migrations). */
+export async function resetDb(db: Db) {
+  const tables = await db.$queryRaw<{ tablename: string }[]>`
+    SELECT tablename FROM pg_tables
+    WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+  if (tables.length === 0) return;
+  const list = tables.map((t) => `"public"."${t.tablename}"`).join(', ');
+  await db.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+}
+
+interface FixtureOptions {
+  slug?: string;
+  status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  rsvpDeadline?: Date | null;
+  mealOptions?: string[];
+}
+
+/** A published wedding with two invitations: a couple (no plus-one) and a single (plus-one allowed). */
+export async function createWeddingFixture(db: Db, opts: FixtureOptions = {}) {
+  const slug = opts.slug ?? 'ana-ben';
+  const prefix = slug === 'ana-ben' ? 'AAAA' : 'BBBB';
+  const wedding = await db.wedding.create({
+    data: {
+      slug,
+      partner1: 'Ana',
+      partner2: 'Ben',
+      status: opts.status ?? 'PUBLISHED',
+      rsvpDeadline: opts.rsvpDeadline === undefined ? null : opts.rsvpDeadline,
+      mealOptions: opts.mealOptions ?? ['Beef', 'Fish'],
+      events: {
+        create: {
+          name: 'Ceremony',
+          startsAt: new Date('2030-06-01T08:00:00Z'),
+          venue: 'St. Mary <Chapel>',
+        },
+      },
+      entourageGroups: {
+        create: { title: 'Sponsors', members: { create: [{ name: 'Mr. X' }, { name: 'Mrs. Y' }] } },
+      },
+    },
+  });
+
+  const photo = await db.mediaAsset.create({
+    data: {
+      weddingId: wedding.id,
+      url: '/images/us.webp',
+      alt: 'Ana and Ben',
+      width: 800,
+      height: 600,
+    },
+  });
+  await db.storyBlock.create({
+    data: {
+      weddingId: wedding.id,
+      title: 'How we met',
+      body: 'At a friend’s wedding.',
+      images: { create: { mediaId: photo.id } },
+    },
+  });
+  await db.partyGroup.create({
+    data: {
+      weddingId: wedding.id,
+      title: 'The Bridesmaids',
+      members: { create: { name: 'Ivy', role: 'Maid of Honor', photoId: photo.id } },
+    },
+  });
+
+  const couple = await db.invitation.create({
+    data: {
+      weddingId: wedding.id,
+      householdName: 'The Cruz Family',
+      code: `${prefix}-2222`,
+      guests: { create: [{ name: 'Carlo Cruz' }, { name: 'Dina Cruz' }] },
+    },
+    include: { guests: { orderBy: { createdAt: 'asc' } } },
+  });
+
+  const single = await db.invitation.create({
+    data: {
+      weddingId: wedding.id,
+      householdName: 'Eli Santos',
+      code: `${prefix}-3333`,
+      allowPlusOne: true,
+      guests: { create: [{ name: 'Eli Santos' }] },
+    },
+    include: { guests: true },
+  });
+
+  return { wedding, couple, single };
+}

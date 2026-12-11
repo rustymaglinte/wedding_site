@@ -1,48 +1,64 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import express, { type ErrorRequestHandler } from 'express';
+import cookieParser from 'cookie-parser';
+import express from 'express';
 import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
 import type { Env } from './config/env';
+import type { Db } from './lib/prisma';
+import { errorHandler, notFoundHandler } from './middleware/error-handler';
+import { createPublicRouter } from './modules/public/public.routes';
+import { PublicService } from './modules/public/public.service';
+import { createSpaRouter } from './modules/spa/spa';
 
-export function createApp(env: Env) {
+export interface AppDeps {
+  env: Env;
+  db: Db;
+}
+
+export function createApp({ env, db }: AppDeps) {
   const app = express();
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Railway/Render terminate TLS at a proxy.
+
+  app.use(
+    pinoHttp({
+      level: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
+      // Don't log health checks; they're noisy.
+      autoLogging: { ignore: (req) => req.url === '/healthz' },
+      redact: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
+    }),
+  );
+  // Default helmet CSP (self-only scripts, fonts and images). Fonts are self-hosted.
+  // Inline styles are allowed for React `style` props (theme variables).
   app.use(
     helmet({
       contentSecurityPolicy: {
         directives: {
-          'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-          'font-src': ["'self'", 'https://fonts.gstatic.com'],
+          'style-src': ["'self'", "'unsafe-inline'"],
+          'font-src': ["'self'", 'data:'],
+          // Only force HTTPS sub-requests in production (served over TLS). Over plain
+          // HTTP (local preview, LAN testing) it would make every asset fail to load.
+          'upgrade-insecure-requests': env.NODE_ENV === 'production' ? [] : null,
         },
       },
     }),
   );
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
-  app.get('/healthz', (_req, res) => {
+  app.get('/healthz', async (_req, res) => {
+    await db.$queryRaw`SELECT 1`;
     res.json({ status: 'ok' });
   });
 
-  // Unknown API routes return JSON 404s instead of falling through to the SPA.
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ error: 'Not found' });
-  });
+  const publicService = new PublicService(db);
+  app.use('/api/public', createPublicRouter(env, publicService));
+  app.use('/api', notFoundHandler);
 
-  // Serve the built SPA (production) with client-side routing fallback.
-  const webDist = env.WEB_DIST_DIR ? path.resolve(env.WEB_DIST_DIR) : undefined;
-  if (webDist && fs.existsSync(path.join(webDist, 'index.html'))) {
-    app.use(express.static(webDist, { index: false, maxAge: '1h' }));
-    app.get(/^\/(?!api\/|auth\/).*/, (_req, res) => {
-      res.sendFile(path.join(webDist, 'index.html'));
-    });
-  }
+  const spa = createSpaRouter(env, publicService);
+  if (spa) app.use(spa);
 
-  const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
-    console.error(err);
-    res.status(500).json({ error: 'Internal server error' });
-  };
+  app.use(notFoundHandler);
   app.use(errorHandler);
 
   return app;

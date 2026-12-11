@@ -1,0 +1,361 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+  runtime      = "nodejs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Auth & users ─────────────────────────────────────────────────────────────
+// User/Account/Session/VerificationToken follow the Auth.js Prisma adapter shape.
+
+enum UserRole {
+  ADMIN // agency owner: everything, incl. managing staff
+  STAFF // agency team member: manages all weddings
+  CLIENT // a couple: read access to their own wedding(s) only
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  role          UserRole  @default(CLIENT)
+
+  accounts    Account[]
+  sessions    Session[]
+  memberships WeddingMember[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@id([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+  @@map("verification_tokens")
+}
+
+// ─── Weddings ─────────────────────────────────────────────────────────────────
+
+enum WeddingStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum MemberRole {
+  OWNER // can manage guests (Phase 4)
+  VIEWER // read-only dashboard access
+}
+
+model Wedding {
+  id               String        @id @default(cuid())
+  slug             String        @unique
+  partner1         String
+  partner2         String
+  headline         String?
+  status           WeddingStatus @default(DRAFT)
+  /// Theme tokens (palette, fonts, hero style) rendered as CSS variables.
+  theme            Json          @default("{}")
+  timezone         String        @default("Asia/Manila")
+  rsvpDeadline     DateTime?
+  /// Meal options offered on the RSVP form. Empty = don't ask.
+  mealOptions      String[]      @default([])
+  heroImageId      String?
+  /// Background behind the entourage/sponsors section.
+  entourageImageId String?
+
+  heroImage       MediaAsset?      @relation("WeddingHeroImage", fields: [heroImageId], references: [id], onDelete: SetNull)
+  entourageImage  MediaAsset?      @relation("WeddingEntourageImage", fields: [entourageImageId], references: [id], onDelete: SetNull)
+  members         WeddingMember[]
+  events          Event[]
+  storyBlocks     StoryBlock[]
+  partyGroups     PartyGroup[]
+  entourageGroups EntourageGroup[]
+  invitations     Invitation[]
+  media           MediaAsset[]     @relation("WeddingMedia")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("weddings")
+}
+
+model WeddingMember {
+  id        String     @id @default(cuid())
+  weddingId String
+  userId    String
+  role      MemberRole @default(VIEWER)
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([weddingId, userId])
+  @@index([userId])
+  @@map("wedding_members")
+}
+
+model Event {
+  id        String    @id @default(cuid())
+  weddingId String
+  name      String
+  startsAt  DateTime
+  endsAt    DateTime?
+  venue     String
+  address   String?
+  mapUrl    String?
+  sortOrder Int       @default(0)
+
+  wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([weddingId, sortOrder])
+  @@map("events")
+}
+
+model StoryBlock {
+  id        String @id @default(cuid())
+  weddingId String
+  title     String
+  body      String
+  sortOrder Int    @default(0)
+
+  wedding Wedding           @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  /// One image renders as a framed photo; several render as a carousel.
+  images  StoryBlockImage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([weddingId, sortOrder])
+  @@map("story_blocks")
+}
+
+model StoryBlockImage {
+  id           String @id @default(cuid())
+  storyBlockId String
+  mediaId      String
+  sortOrder    Int    @default(0)
+
+  storyBlock StoryBlock @relation(fields: [storyBlockId], references: [id], onDelete: Cascade)
+  media      MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([storyBlockId, mediaId])
+  @@index([storyBlockId, sortOrder])
+  @@map("story_block_images")
+}
+
+/// The bridal party shown as photo cards, e.g. "The Bridesmaids", "The Groomsmen".
+/// Titles are free text so any couple can describe their party their way.
+model PartyGroup {
+  id        String @id @default(cuid())
+  weddingId String
+  title     String
+  sortOrder Int    @default(0)
+
+  wedding Wedding       @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  members PartyMember[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([weddingId, sortOrder])
+  @@map("party_groups")
+}
+
+model PartyMember {
+  id        String  @id @default(cuid())
+  groupId   String
+  name      String
+  /// e.g. "Maid of Honor", "Cousin", "High school best friend"
+  role      String?
+  bio       String?
+  photoId   String?
+  sortOrder Int     @default(0)
+
+  group PartyGroup  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  photo MediaAsset? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([groupId, sortOrder])
+  @@map("party_members")
+}
+
+model EntourageGroup {
+  id        String @id @default(cuid())
+  weddingId String
+  title     String
+  sortOrder Int    @default(0)
+
+  wedding Wedding           @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  members EntourageMember[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([weddingId, sortOrder])
+  @@map("entourage_groups")
+}
+
+model EntourageMember {
+  id        String @id @default(cuid())
+  groupId   String
+  name      String
+  sortOrder Int    @default(0)
+
+  group EntourageGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([groupId, sortOrder])
+  @@map("entourage_members")
+}
+
+model MediaAsset {
+  id         String  @id @default(cuid())
+  weddingId  String
+  /// Object key in S3-compatible storage (null for bundled/static assets).
+  storageKey String?
+  url        String
+  alt        String  @default("")
+  width      Int?
+  height     Int?
+
+  wedding      Wedding           @relation("WeddingMedia", fields: [weddingId], references: [id], onDelete: Cascade)
+  heroOf       Wedding[]         @relation("WeddingHeroImage")
+  entourageOf  Wedding[]         @relation("WeddingEntourageImage")
+  storyImages  StoryBlockImage[]
+  partyMembers PartyMember[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([weddingId])
+  @@map("media_assets")
+}
+
+// ─── Guests & RSVPs ───────────────────────────────────────────────────────────
+
+/// A household / party invited together, unlocked by one invite code.
+model Invitation {
+  id            String    @id @default(cuid())
+  weddingId     String
+  householdName String
+  /// Human-friendly code, e.g. ABCD-2345. Unique across all weddings.
+  code          String    @unique
+  allowPlusOne  Boolean   @default(false)
+  email         String?
+  sentAt        DateTime?
+  respondedAt   DateTime?
+
+  wedding  Wedding             @relation(fields: [weddingId], references: [id], onDelete: Cascade)
+  guests   Guest[]
+  messages InvitationMessage[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([weddingId])
+  @@map("invitations")
+}
+
+model Guest {
+  id           String  @id @default(cuid())
+  invitationId String
+  name         String
+  /// Added by the guest via the RSVP form (only if the invitation allows it).
+  isPlusOne    Boolean @default(false)
+
+  invitation Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  rsvp       Rsvp?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([invitationId])
+  @@map("guests")
+}
+
+model Rsvp {
+  id           String   @id @default(cuid())
+  guestId      String   @unique
+  attending    Boolean
+  mealChoice   String?
+  dietaryNotes String?
+  respondedAt  DateTime @default(now())
+
+  guest Guest @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("rsvps")
+}
+
+model InvitationMessage {
+  id           String @id @default(cuid())
+  invitationId String
+  body         String
+
+  invitation Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([invitationId])
+  @@map("invitation_messages")
+}

@@ -6,7 +6,9 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/coverage/**', '**/node_modules/**'] },
+  {
+    ignores: ['**/dist/**', '**/coverage/**', '**/node_modules/**', 'apps/api/src/generated/**'],
+  },
 
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -29,7 +31,7 @@ export default tseslint.config(
 
   // Backend and tooling (Node)
   {
-    files: ['apps/api/**/*.ts', '**/*.config.{js,ts}'],
+    files: ['apps/api/**/*.ts', 'packages/**/*.ts', '**/*.config.{js,ts}'],
     languageOptions: { globals: globals.node },
   },
 
