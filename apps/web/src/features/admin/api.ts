@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   AddMemberInput,
+  AdminMediaDto,
+  EntourageInput,
+  EventsInput,
+  PartyInput,
+  StoryInput,
+  WeddingContentDto,
   AdminInvitationDto,
   CreateInvitationInput,
   CreateStaffInput,
@@ -15,7 +21,7 @@ import type {
   WeddingDetailDto,
   WeddingSummaryDto,
 } from '@wedding/shared';
-import { api } from '../../lib/api';
+import { ApiError, api } from '../../lib/api';
 
 const W = (id: string) => `/api/admin/weddings/${encodeURIComponent(id)}`;
 
@@ -178,3 +184,89 @@ export const useUpdateUser = () =>
 
 export const useDeleteUser = () =>
   useUserMutation((id: string) => api<void>(`/api/admin/users/${id}`, { method: 'DELETE' }));
+
+// ── Site content & photos ────────────────────────────────────────────────────
+
+export const contentKey = (id: string) => ['admin', 'wedding', id, 'content'] as const;
+export const mediaKey = (id: string) => ['admin', 'wedding', id, 'media'] as const;
+
+export const useContent = (weddingId: string) =>
+  useQuery({
+    queryKey: contentKey(weddingId),
+    queryFn: ({ signal }) => api<WeddingContentDto>(`${W(weddingId)}/content`, { signal }),
+  });
+
+type Section = 'events' | 'story' | 'party' | 'entourage';
+type SectionInput = {
+  events: EventsInput;
+  story: StoryInput;
+  party: PartyInput;
+  entourage: EntourageInput;
+};
+
+/** Saves one content section; refreshes content, photo usage and the public page. */
+export function useSaveSection<S extends Section>(weddingId: string, section: S) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SectionInput[S]) =>
+      api<WeddingContentDto>(`${W(weddingId)}/content/${section}`, { method: 'PUT', body: input }),
+    onSuccess: (content) => {
+      qc.setQueryData(contentKey(weddingId), content);
+      void qc.invalidateQueries({ queryKey: mediaKey(weddingId) });
+      void qc.invalidateQueries({ queryKey: adminKeys.weddings });
+      void qc.invalidateQueries({ queryKey: ['wedding'] });
+    },
+  });
+}
+
+export const useMedia = (weddingId: string) =>
+  useQuery({
+    queryKey: mediaKey(weddingId),
+    queryFn: ({ signal }) => api<AdminMediaDto[]>(`${W(weddingId)}/media`, { signal }),
+  });
+
+/** Uploads one photo (multipart). The server resizes it and strips location data. */
+export function useUploadMedia(weddingId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const body = new FormData();
+      body.append('file', file);
+      const response = await fetch(`${W(weddingId)}/media`, {
+        method: 'POST',
+        body,
+        credentials: 'same-origin',
+      });
+      const data = (await response.json().catch(() => ({}))) as AdminMediaDto & { error?: string };
+      if (!response.ok) throw new ApiError(response.status, data.error ?? 'Upload failed');
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: mediaKey(weddingId) }),
+  });
+}
+
+function useMediaMutation<TInput, TResult>(
+  weddingId: string,
+  fn: (input: TInput) => Promise<TResult>,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: mediaKey(weddingId) });
+      void qc.invalidateQueries({ queryKey: contentKey(weddingId) });
+      void qc.invalidateQueries({ queryKey: adminKeys.wedding(weddingId) });
+      void qc.invalidateQueries({ queryKey: ['wedding'] });
+    },
+  });
+}
+
+export const useUpdateMediaAlt = (weddingId: string) =>
+  useMediaMutation(weddingId, ({ id, alt }: { id: string; alt: string }) =>
+    api<AdminMediaDto>(`${W(weddingId)}/media/${id}`, { method: 'PATCH', body: { alt } }),
+  );
+
+export const useDeleteMedia = (weddingId: string) =>
+  useMediaMutation(weddingId, (id: string) =>
+    api<void>(`${W(weddingId)}/media/${id}`, { method: 'DELETE' }),
+  );

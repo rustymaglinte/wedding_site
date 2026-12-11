@@ -7,10 +7,12 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
-    // Forward API calls to the Express server during development.
+    // Forward API and sign-in calls to the Express server during development.
+    // Keep the browser's Host (localhost:5173) and send X-Forwarded-* headers, so links
+    // the API builds (e.g. emailed sign-in links) point at this dev site, not at :3000.
     proxy: {
-      '/api': 'http://localhost:3000',
-      '/auth': 'http://localhost:3000',
+      '/api': { target: 'http://localhost:3000', changeOrigin: false, xfwd: true },
+      '/auth': { target: 'http://localhost:3000', changeOrigin: false, xfwd: true },
     },
   },
 });

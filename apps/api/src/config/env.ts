@@ -25,6 +25,19 @@ const envSchema = z.object({
   // ── Google sign-in (optional; the button only shows when both are set) ────
   GOOGLE_CLIENT_ID: z.string().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+
+  // ── Photo storage ──────────────────────────────────────────────────────────
+  /** `local`: disk (dev, or a persistent volume). `s3`: Cloudflare R2 / AWS S3 / compatible. */
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  /** Directory for local uploads (served at /uploads). */
+  UPLOAD_DIR: z.string().default('uploads'),
+  S3_ENDPOINT: z.string().url().optional(), // e.g. https://<account>.r2.cloudflarestorage.com
+  S3_REGION: z.string().default('auto'),
+  S3_BUCKET: z.string().min(1).optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  /** Public base URL of the bucket, e.g. https://photos.yourdomain.com */
+  S3_PUBLIC_URL: z.string().url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -35,10 +48,25 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     const issues = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment configuration:\n${issues}`);
   }
-  if (parsed.data.NODE_ENV === 'production' && !parsed.data.EMAIL_SERVER) {
+  const env = parsed.data;
+  const problems: string[] = [];
+  if (env.NODE_ENV === 'production' && !env.EMAIL_SERVER) {
+    problems.push('EMAIL_SERVER: required in production (sign-in links are emailed)');
+  }
+  if (env.STORAGE_DRIVER === 's3') {
+    for (const key of [
+      'S3_BUCKET',
+      'S3_ACCESS_KEY_ID',
+      'S3_SECRET_ACCESS_KEY',
+      'S3_PUBLIC_URL',
+    ] as const) {
+      if (!env[key]) problems.push(`${key}: required when STORAGE_DRIVER=s3`);
+    }
+  }
+  if (problems.length) {
     throw new Error(
-      'Invalid environment configuration:\n  EMAIL_SERVER: required in production (sign-in links are emailed)',
+      `Invalid environment configuration:\n${problems.map((p) => `  ${p}`).join('\n')}`,
     );
   }
-  return parsed.data;
+  return env;
 }

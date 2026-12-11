@@ -44,6 +44,13 @@ function EventCard({
   timezone: string;
   names: string;
 }) {
+  // Use the planner's map link, or fall back to a map search for the venue.
+  const mapHref =
+    event.mapUrl ??
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+      [event.venue, event.address].filter(Boolean).join(', '),
+    )}`;
+
   const addToCalendar = () =>
     downloadIcs(`${names} - ${event.name}.ics`.replace(/[^\w .&-]/g, ''), {
       uid: `${event.id}@wedding`,
@@ -68,9 +75,9 @@ function EventCard({
       {event.address && <p className="mt-1 text-muted">{event.address}</p>}
 
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        {event.mapUrl && (
+        {mapHref && (
           <a
-            href={event.mapUrl}
+            href={mapHref}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-11 items-center rounded-2xl border border-ink px-5 text-sm font-semibold transition-colors hover:bg-ink hover:text-accent-ink"

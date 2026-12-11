@@ -32,6 +32,9 @@ export function WeddingLayout() {
   const tabs = [
     { to: '', label: 'Guests & RSVPs', end: true },
     { to: 'details', label: 'Details', end: false },
+    { to: 'content', label: 'Content', end: false },
+    { to: 'photos', label: 'Photos', end: false },
+    { to: 'theme', label: 'Theme', end: false },
     { to: 'access', label: 'Couple access', end: false },
   ];
 

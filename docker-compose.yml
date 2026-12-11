@@ -16,5 +16,15 @@ services:
       timeout: 3s
       retries: 10
 
+  # Local email catcher for development: the app sends real SMTP email here,
+  # nothing leaves your machine, and you read it at http://localhost:8025
+  # To use it, set EMAIL_SERVER=smtp://localhost:1025 in apps/api/.env
+  mail:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - '1025:1025' # SMTP
+      - '8025:8025' # web inbox
+
 volumes:
   pgdata:

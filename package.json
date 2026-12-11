@@ -14,7 +14,7 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "db:up": "docker compose up -d db",
+    "db:up": "docker compose up -d --wait db mail",
     "start": "WEB_DIST_DIR=apps/web/dist NODE_ENV=production node apps/api/dist/server.js",
     "test:e2e": "playwright test"
   },

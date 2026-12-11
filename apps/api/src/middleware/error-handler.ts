@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import type { ApiErrorBody } from '@wedding/shared';
 import { Prisma } from '../generated/prisma/client';
@@ -19,6 +20,16 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (err instanceof ZodError) {
     const details = err.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
     res.status(400).json({ error: 'Invalid request', details } satisfies ApiErrorBody);
+    return;
+  }
+
+  if (err instanceof MulterError) {
+    const tooBig = err.code === 'LIMIT_FILE_SIZE';
+    res.status(tooBig ? 413 : 400).json({
+      error: tooBig
+        ? 'That photo is too large (max 15 MB).'
+        : 'Upload failed. Please try one photo at a time.',
+    } satisfies ApiErrorBody);
     return;
   }
 

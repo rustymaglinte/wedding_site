@@ -231,13 +231,6 @@ export function WeddingDetailsPage() {
       </form>
 
       <aside className="space-y-6">
-        <Card>
-          <h2 className="font-semibold">Coming next</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            Editing events, the story, bridal party, sponsors, photos and the theme arrives in the
-            next update (Phase 3b).
-          </p>
-        </Card>
         {me.data?.role === 'ADMIN' && <DangerZone wedding={wedding} />}
       </aside>
     </div>

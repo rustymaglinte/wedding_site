@@ -18,6 +18,9 @@ playwright-report
 # Local design reference (not part of the product)
 template/
 
+# Locally uploaded photos (development; production uses S3/R2 or a volume)
+uploads/
+
 # Generated Prisma client (rebuilt by `prisma generate` on install)
 apps/api/src/generated
 

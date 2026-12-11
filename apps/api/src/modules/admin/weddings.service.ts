@@ -6,7 +6,9 @@ import type {
 } from './types';
 import { conflict, notFound } from '../../lib/errors';
 import type { Db } from '../../lib/prisma';
+import type { Storage } from '../../lib/storage';
 import type { Prisma } from '../../generated/prisma/client';
+import { ContentService } from './content.service';
 import { computeStats } from './stats';
 
 type WeddingRow = Prisma.WeddingGetPayload<object>;
@@ -23,13 +25,21 @@ export function toWeddingDetail(w: WeddingRow): WeddingDetailDto {
     rsvpDeadline: w.rsvpDeadline?.toISOString() ?? null,
     mealOptions: w.mealOptions,
     theme: (w.theme ?? {}) as Record<string, unknown>,
+    heroImageId: w.heroImageId,
+    entourageImageId: w.entourageImageId,
     createdAt: w.createdAt.toISOString(),
     updatedAt: w.updatedAt.toISOString(),
   };
 }
 
 export class WeddingsService {
-  constructor(private readonly db: Db) {}
+  private readonly content: ContentService;
+  constructor(
+    private readonly db: Db,
+    private readonly storage?: Storage,
+  ) {
+    this.content = new ContentService(db);
+  }
 
   /** All weddings (staff), or only the given ids (couples). Newest activity first. */
   async list(onlyIds?: string[]): Promise<WeddingSummaryDto[]> {
@@ -76,6 +86,7 @@ export class WeddingsService {
     const existing = await this.db.wedding.findUnique({ where: { id }, select: { slug: true } });
     if (!existing) throw notFound('Wedding not found');
     if (input.slug && input.slug !== existing.slug) await this.assertSlugFree(input.slug);
+    await this.content.assertOwnMedia(id, [input.heroImageId, input.entourageImageId]);
 
     const { rsvpDeadline, theme, ...rest } = input;
     const wedding = await this.db.wedding.update({
@@ -91,8 +102,14 @@ export class WeddingsService {
     return toWeddingDetail(wedding);
   }
 
+  /** Deletes the wedding and everything in it, including uploaded photo files. */
   async delete(id: string): Promise<void> {
+    const files = await this.db.mediaAsset.findMany({
+      where: { weddingId: id, storageKey: { not: null } },
+      select: { storageKey: true },
+    });
     await this.db.wedding.delete({ where: { id } });
+    await Promise.all(files.map((f) => this.storage?.delete(f.storageKey!).catch(() => undefined)));
   }
 
   private async assertSlugFree(slug: string) {

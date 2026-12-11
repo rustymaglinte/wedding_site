@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useParams } from 'react-router';
+import { themeCssVars, themePreset } from '@wedding/shared';
 import { ApiError } from '../../lib/api';
 import { LoadingPage, StatusPage } from '../../pages/StatusPages';
 import { RsvpSection } from '../rsvp/RsvpSection';
@@ -54,10 +55,11 @@ export function WeddingPage() {
     wedding.entourage.length > 0 && { href: '#sponsors', label: 'Sponsors & Guests' },
   ].filter((item): item is NavItem => Boolean(item));
 
-  const preset = typeof wedding.theme.preset === 'string' ? wedding.theme.preset : 'ivory';
+  // The theme's colours become CSS variables that every section's classes read.
+  const theme = themePreset(wedding.theme.preset);
 
   return (
-    <div data-theme={preset} className="bg-surface text-ink">
+    <div data-theme={theme.id} style={themeCssVars(theme.id)} className="bg-surface text-ink">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-surface focus:px-4 focus:py-2"

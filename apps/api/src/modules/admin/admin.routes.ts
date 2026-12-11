@@ -1,6 +1,15 @@
 import { Router, type Request } from 'express';
+import multer from 'multer';
+import type { z } from 'zod';
 import {
+  IMAGE_UPLOAD_TYPES,
+  MAX_UPLOAD_BYTES,
   addMemberSchema,
+  entourageSchema,
+  eventsSchema,
+  partySchema,
+  storySchema,
+  updateMediaSchema,
   createInvitationSchema,
   createStaffSchema,
   createWeddingSchema,
@@ -10,7 +19,9 @@ import {
   updateWeddingSchema,
 } from '@wedding/shared';
 import type { Env } from '../../config/env';
+import { badRequest } from '../../lib/errors';
 import type { Db } from '../../lib/prisma';
+import type { Storage } from '../../lib/storage';
 import { validateBody } from '../../middleware/validate';
 import {
   isStaff,
@@ -19,7 +30,9 @@ import {
   requireUser,
   requireWeddingAccess,
 } from '../auth/auth.middleware';
+import { ContentService } from './content.service';
 import { InvitationsService } from './invitations.service';
+import { MediaService } from './media.service';
 import { PeopleService } from './people.service';
 import type {
   AddMemberOutput,
@@ -43,9 +56,19 @@ type WI = W & { invitationId: string };
  *   STAFF  – all weddings, guests and couple access
  *   CLIENT – reserved for the couple dashboard (Phase 4); no admin routes yet
  */
-export function createAdminRouter(env: Env, db: Db) {
+export function createAdminRouter(env: Env, db: Db, storage: Storage) {
   const router = Router();
-  const weddings = new WeddingsService(db);
+  const content = new ContentService(db);
+  const media = new MediaService(db, storage);
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 5 },
+    fileFilter: (_req, file, cb) =>
+      IMAGE_UPLOAD_TYPES.includes(file.mimetype)
+        ? cb(null, true)
+        : cb(badRequest('Please upload a JPG, PNG or WebP photo.')),
+  });
+  const weddings = new WeddingsService(db, storage);
   const invitations = new InvitationsService(db);
   const people = new PeopleService(db);
   const staff = requireRole('ADMIN', 'STAFF');
@@ -156,6 +179,65 @@ export function createAdminRouter(env: Env, db: Db) {
     staff,
     async (req: Request<WI>, res) => {
       await invitations.delete(req.params.weddingId, req.params.invitationId);
+      res.status(204).end();
+    },
+  );
+
+  // ── Site content ───────────────────────────────────────────────────────────
+
+  router.get('/weddings/:weddingId/content', staff, async (req: Request<W>, res) => {
+    res.json(await content.get(req.params.weddingId));
+  });
+
+  const section = <S extends z.ZodType>(
+    path: string,
+    schema: S,
+    save: (weddingId: string, input: z.output<S>) => Promise<unknown>,
+  ) =>
+    router.put(
+      `/weddings/:weddingId/content/${path}`,
+      staff,
+      validateBody(schema),
+      async (req: Request<W, unknown, z.output<S>>, res) => {
+        res.json(await save(req.params.weddingId, req.body));
+      },
+    );
+
+  section('events', eventsSchema, (id, input) => content.saveEvents(id, input));
+  section('story', storySchema, (id, input) => content.saveStory(id, input));
+  section('party', partySchema, (id, input) => content.saveParty(id, input));
+  section('entourage', entourageSchema, (id, input) => content.saveEntourage(id, input));
+
+  // ── Photos ─────────────────────────────────────────────────────────────────
+
+  router.get('/weddings/:weddingId/media', staff, async (req: Request<W>, res) => {
+    res.json(await media.list(req.params.weddingId));
+  });
+
+  router.post(
+    '/weddings/:weddingId/media',
+    staff,
+    upload.single('file'),
+    async (req: Request<W, unknown, { alt?: string }>, res) => {
+      if (!req.file) throw badRequest('Choose a photo to upload');
+      res.status(201).json(await media.upload(req.params.weddingId, req.file, req.body.alt));
+    },
+  );
+
+  router.patch(
+    '/weddings/:weddingId/media/:mediaId',
+    staff,
+    validateBody(updateMediaSchema),
+    async (req: Request<W & { mediaId: string }, unknown, { alt: string }>, res) => {
+      res.json(await media.updateAlt(req.params.weddingId, req.params.mediaId, req.body.alt));
+    },
+  );
+
+  router.delete(
+    '/weddings/:weddingId/media/:mediaId',
+    staff,
+    async (req: Request<W & { mediaId: string }>, res) => {
+      await media.delete(req.params.weddingId, req.params.mediaId);
       res.status(204).end();
     },
   );

@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { ExpressAuth } from '@auth/express';
 import cookieParser from 'cookie-parser';
 import express from 'express';
@@ -6,6 +7,7 @@ import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { Env } from './config/env';
 import { createMailer, type Mailer } from './lib/mailer';
+import { createStorage, type Storage } from './lib/storage';
 import type { Db } from './lib/prisma';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
 import { createAdminRouter } from './modules/admin/admin.routes';
@@ -20,9 +22,16 @@ export interface AppDeps {
   db: Db;
   /** Defaults to SMTP (EMAIL_SERVER) or, in development, console output. */
   mailer?: Mailer;
+  /** Defaults to local disk or S3/R2 per STORAGE_DRIVER. */
+  storage?: Storage;
 }
 
-export function createApp({ env, db, mailer = createMailer(env) }: AppDeps) {
+export function createApp({
+  env,
+  db,
+  mailer = createMailer(env),
+  storage = createStorage(env),
+}: AppDeps) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -78,7 +87,17 @@ export function createApp({ env, db, mailer = createMailer(env) }: AppDeps) {
 
   const publicService = new PublicService(db);
   app.use('/api/public', createPublicRouter(env, publicService, authConfig));
-  app.use('/api/admin', loadUser(authConfig), createAdminRouter(env, db));
+  app.use('/api/admin', loadUser(authConfig), createAdminRouter(env, db, storage));
+
+  // Locally stored photos (in production with STORAGE_DRIVER=s3 they're served by the bucket).
+  // Each upload has a unique name, so files can be cached forever.
+  if (env.STORAGE_DRIVER === 'local') {
+    app.use(
+      '/uploads',
+      express.static(path.resolve(env.UPLOAD_DIR), { immutable: true, maxAge: '1y', index: false }),
+      notFoundHandler,
+    );
+  }
   app.use('/api', notFoundHandler);
 
   const spa = createSpaRouter(env, publicService);

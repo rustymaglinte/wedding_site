@@ -4,8 +4,8 @@ A done-for-you wedding website platform (working name: **Wedding Agency**). The 
 edits each couple's site, couples see their RSVPs in a dashboard, and guests RSVP with a personal
 invite code.
 
-> **Status:** Phases 0–2 and 3a are complete (foundation, API + database, public site, sign-in +
-> guest management). See the roadmap below.
+> **Status:** Phases 0–3 are complete (foundation, API + database, public site, sign-in, guest
+> management, content editing, photos and themes). See the roadmap below.
 
 ## Repository layout
 
@@ -40,9 +40,13 @@ The seed creates an agency admin (`ADMIN_EMAIL`) and the demo wedding at `/w/ang
 ### Signing in to the admin
 
 Open http://localhost:5173/admin and enter the `ADMIN_EMAIL` from `apps/api/.env` (the seed made
-that address an admin). In development no email is sent: the sign-in link is printed in the terminal
-running `npm run dev`. Sign-up is closed: only people added by the agency (Team page, or a wedding's
-Couple access tab) can sign in.
+that address an admin). In development no real email is sent:
+
+- **Default:** the sign-in link is printed in the terminal running `npm run dev`.
+- **Mailpit (recommended):** add `EMAIL_SERVER=smtp://localhost:1025` to `apps/api/.env`. Emails are
+  then sent over SMTP to the local Mailpit container (started by `npm run db:up`) and shown in a
+  webmail inbox at http://localhost:8025. Nothing leaves your machine. Sign-up is closed: only people added by the agency (Team page, or a wedding's
+  Couple access tab) can sign in.
 
 The public site design follows the reference template (kept locally in the git-ignored
 `template/` folder; staging: https://rustymaglinte.com/wedding1/).
@@ -73,6 +77,12 @@ service) and build on every PR.
 - **Guests & RSVPs:** reply stats and meal counts; add/edit households; spreadsheet (CSV) import
   with preview and validation; per-household invite code, link and QR code; issue a new code;
   printable code cards; CSV export with answers
+- **Content:** hero and sponsors photos, events (times in the wedding's timezone), story parts with
+  photo slideshows, bridal party cards, sponsor lists; each section saves on its own and items can
+  be reordered with keyboard-friendly buttons
+- **Photos:** JPG/PNG/WebP up to 15 MB; auto-rotated, resized to 2000px, converted to WebP and
+  **stripped of location/camera metadata**; alt text; "used in" overview
+- **Theme:** four presets (Ivory, Sage, Blush, Coastal), each checked for WCAG AA contrast by tests
 - **Couple access:** give the couple (or parents) sign-in access to their wedding
 - **Team (admins):** add staff/admins; you can't remove yourself, so there's always an admin
 
@@ -80,17 +90,23 @@ Roles: `ADMIN` (everything), `STAFF` (all weddings), `CLIENT` (the couple; dashb
 
 ## Environment variables (`apps/api/.env`)
 
-| Variable                                    | Required   | Notes                                                  |
-| ------------------------------------------- | ---------- | ------------------------------------------------------ |
-| `DATABASE_URL`                              | yes        | Postgres connection string                             |
-| `AUTH_SECRET`                               | yes        | 32+ random characters (`openssl rand -base64 32`)      |
-| `AGENCY_NAME`                               | no         | Defaults to "Wedding Agency"                           |
-| `ADMIN_EMAIL`                               | seed only  | Becomes the first admin when seeding                   |
-| `EMAIL_SERVER`                              | production | SMTP URL for sign-in emails; printed to console in dev |
-| `EMAIL_FROM`                                | no         | e.g. `Wedding Agency <hello@yourdomain.com>`           |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no         | Enables "Continue with Google"                         |
-| `PUBLIC_URL`                                | production | Used in link previews and exported invite links        |
-| `INVITE_VERIFY_LIMIT`                       | no         | Invite-code attempts per IP per 15 min (default 10)    |
+| Variable                                                | Required     | Notes                                                      |
+| ------------------------------------------------------- | ------------ | ---------------------------------------------------------- |
+| `DATABASE_URL`                                          | yes          | Postgres connection string                                 |
+| `AUTH_SECRET`                                           | yes          | 32+ random characters (`openssl rand -base64 32`)          |
+| `AGENCY_NAME`                                           | no           | Defaults to "Wedding Agency"                               |
+| `ADMIN_EMAIL`                                           | seed only    | Becomes the first admin when seeding                       |
+| `EMAIL_SERVER`                                          | production   | SMTP URL for sign-in emails; printed to console in dev     |
+| `EMAIL_FROM`                                            | no           | e.g. `Wedding Agency <hello@yourdomain.com>`               |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`             | no           | Enables "Continue with Google"                             |
+| `PUBLIC_URL`                                            | production   | Used in link previews and exported invite links            |
+| `INVITE_VERIFY_LIMIT`                                   | no           | Invite-code attempts per IP per 15 min (default 10)        |
+| `STORAGE_DRIVER`                                        | no           | `local` (default) or `s3` for Cloudflare R2 / AWS S3       |
+| `UPLOAD_DIR`                                            | no           | Local photo folder (default `uploads`), served at /uploads |
+| `S3_ENDPOINT`                                           | with s3 (R2) | e.g. `https://<account>.r2.cloudflarestorage.com`          |
+| `S3_REGION`                                             | no           | Default `auto` (R2)                                        |
+| `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | with s3      | Bucket and API token                                       |
+| `S3_PUBLIC_URL`                                         | with s3      | Public bucket URL, e.g. `https://photos.example.com`       |
 
 ## Public API
 
@@ -109,7 +125,7 @@ Roles: `ADMIN` (everything), `STAFF` (all weddings), `CLIENT` (the couple; dashb
 0. **Foundation** ✅: monorepo, TypeScript, lint/format/test, CI, Docker Postgres
 1. **API + DB** ✅: Prisma schema, seed, public wedding endpoint, invite-code RSVP, link previews
 2. **Public site rebuild** ✅: template design, data-driven, themed, Tailwind, accessible RSVP flow
-3. **Auth + agency admin**: 3a ✅ sign-in, roles, weddings, guests/codes/import/QR, access, team ·
-   3b content editors (events, story, party, sponsors), photo uploads, theme picker
+3. **Auth + agency admin** ✅: sign-in, roles, weddings, guests/codes/import/QR, access, team,
+   content editors, photo uploads, theme picker
 4. **Couple dashboard**: RSVP summary, guest table, CSV export, notifications
 5. **Production hardening**: Railway deploy, backups, Sentry, custom domains

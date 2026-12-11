@@ -1,10 +1,15 @@
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { loadEnv, type Env } from '../src/config/env';
 import type { UserRole } from '../src/generated/prisma/client';
 import { MemoryMailer } from '../src/lib/mailer';
 import { createPrisma, type Db } from '../src/lib/prisma';
+
+export const TEST_UPLOAD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'wedding-uploads-'));
 
 export function testEnv(overrides: Record<string, string> = {}): Env {
   return loadEnv({
@@ -13,6 +18,8 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
     AUTH_SECRET: 'test-secret-that-is-at-least-32-characters-long',
     // High by default so the suite isn't throttled; the rate-limit test overrides it.
     INVITE_VERIFY_LIMIT: '1000',
+    // Uploads go to a throwaway temp folder, never the repo.
+    UPLOAD_DIR: TEST_UPLOAD_DIR,
     ...overrides,
   });
 }

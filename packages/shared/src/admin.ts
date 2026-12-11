@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { inviteCodeSchema } from './rsvp';
+import { THEME_PRESET_IDS, type ThemePresetId } from './themes';
 
 // ─── Common ───────────────────────────────────────────────────────────────────
 
@@ -59,7 +60,10 @@ export const updateWeddingSchema = z
     timezone: timezoneSchema,
     rsvpDeadline: z.iso.datetime({ offset: true }).nullable(),
     mealOptions: z.array(z.string().trim().min(1).max(100)).max(20),
-    theme: z.object({ preset: z.string().min(1).max(40) }).loose(),
+    theme: z.object({ preset: z.enum(THEME_PRESET_IDS as [ThemePresetId, ...ThemePresetId[]]) }),
+    /** Photo ids from this wedding's library (or null to clear). */
+    heroImageId: z.string().min(1).nullable(),
+    entourageImageId: z.string().min(1).nullable(),
   })
   .partial();
 export type UpdateWeddingInput = z.input<typeof updateWeddingSchema>;
@@ -96,6 +100,8 @@ export interface WeddingDetailDto {
   rsvpDeadline: string | null;
   mealOptions: string[];
   theme: Record<string, unknown>;
+  heroImageId: string | null;
+  entourageImageId: string | null;
   createdAt: string;
   updatedAt: string;
 }
