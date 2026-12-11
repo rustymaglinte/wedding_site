@@ -15,9 +15,10 @@ const INVITATION_NOT_FOUND = "We couldn't find an invitation with that code";
 export class PublicService {
   constructor(private readonly db: Db) {}
 
-  async getWedding(slug: string): Promise<PublicWeddingDto> {
+  /** Published weddings only, unless `includeDrafts` (staff preview). */
+  async getWedding(slug: string, { includeDrafts = false } = {}): Promise<PublicWeddingDto> {
     const wedding = await this.db.wedding.findFirst({
-      where: { slug, status: 'PUBLISHED' },
+      where: { slug, ...(!includeDrafts && { status: 'PUBLISHED' as const }) },
       include: publicWeddingInclude,
     });
     if (!wedding) throw notFound('Wedding not found');

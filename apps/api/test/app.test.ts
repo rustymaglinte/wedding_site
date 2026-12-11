@@ -29,7 +29,10 @@ describe('app', () => {
     const dev = await request(app).get('/healthz');
     expect(dev.headers['content-security-policy']).not.toContain('upgrade-insecure-requests');
 
-    const prod = createTestContext({ NODE_ENV: 'production' });
+    const prod = createTestContext({
+      NODE_ENV: 'production',
+      EMAIL_SERVER: 'smtp://user:pass@smtp.example.com:587',
+    });
     const res = await request(prod.app).get('/healthz');
     expect(res.headers['content-security-policy']).toContain('upgrade-insecure-requests');
     await prod.db.$disconnect();
@@ -56,6 +59,14 @@ describe('loadEnv', () => {
 
   it('rejects a short AUTH_SECRET', () => {
     expect(() => loadEnv({ ...valid, AUTH_SECRET: 'short' })).toThrow(/AUTH_SECRET/);
+  });
+
+  it('requires an email server in production (sign-in links)', () => {
+    expect(() => loadEnv({ ...valid, NODE_ENV: 'production' })).toThrow(/EMAIL_SERVER/);
+    expect(
+      loadEnv({ ...valid, NODE_ENV: 'production', EMAIL_SERVER: 'smtp://u:p@smtp.example.com:587' })
+        .NODE_ENV,
+    ).toBe('production');
   });
 
   it('requires DATABASE_URL', () => {

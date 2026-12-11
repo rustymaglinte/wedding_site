@@ -4,7 +4,8 @@ A done-for-you wedding website platform (working name: **Wedding Agency**). The 
 edits each couple's site, couples see their RSVPs in a dashboard, and guests RSVP with a personal
 invite code.
 
-> **Status:** Phases 0–2 are complete (foundation, API + database, public site). See the roadmap below.
+> **Status:** Phases 0–2 and 3a are complete (foundation, API + database, public site, sign-in +
+> guest management). See the roadmap below.
 
 ## Repository layout
 
@@ -36,6 +37,13 @@ The seed creates an agency admin (`ADMIN_EMAIL`) and the demo wedding at `/w/ang
 `BRAD-6789` (plus-one allowed) and `CTHD-2727`. Invite links look like
 `/w/angelina-brad/rsvp?code=BRAD-6789`.
 
+### Signing in to the admin
+
+Open http://localhost:5173/admin and enter the `ADMIN_EMAIL` from `apps/api/.env` (the seed made
+that address an admin). In development no email is sent: the sign-in link is printed in the terminal
+running `npm run dev`. Sign-up is closed: only people added by the agency (Team page, or a wedding's
+Couple access tab) can sign in.
+
 The public site design follows the reference template (kept locally in the git-ignored
 `template/` folder; staging: https://rustymaglinte.com/wedding1/).
 
@@ -58,6 +66,32 @@ Database scripts (`-w @wedding/api`): `db:migrate`, `db:deploy`, `db:seed`, `db:
 CI (`.github/workflows/ci.yml`) runs format check, lint, typecheck, tests (with a Postgres
 service) and build on every PR.
 
+## Admin features
+
+- **Weddings:** create, edit names/address/headline, timezone, RSVP deadline, meal options;
+  Draft → Published → Archived (staff can preview drafts)
+- **Guests & RSVPs:** reply stats and meal counts; add/edit households; spreadsheet (CSV) import
+  with preview and validation; per-household invite code, link and QR code; issue a new code;
+  printable code cards; CSV export with answers
+- **Couple access:** give the couple (or parents) sign-in access to their wedding
+- **Team (admins):** add staff/admins; you can't remove yourself, so there's always an admin
+
+Roles: `ADMIN` (everything), `STAFF` (all weddings), `CLIENT` (the couple; dashboard in Phase 4).
+
+## Environment variables (`apps/api/.env`)
+
+| Variable                                    | Required   | Notes                                                  |
+| ------------------------------------------- | ---------- | ------------------------------------------------------ |
+| `DATABASE_URL`                              | yes        | Postgres connection string                             |
+| `AUTH_SECRET`                               | yes        | 32+ random characters (`openssl rand -base64 32`)      |
+| `AGENCY_NAME`                               | no         | Defaults to "Wedding Agency"                           |
+| `ADMIN_EMAIL`                               | seed only  | Becomes the first admin when seeding                   |
+| `EMAIL_SERVER`                              | production | SMTP URL for sign-in emails; printed to console in dev |
+| `EMAIL_FROM`                                | no         | e.g. `Wedding Agency <hello@yourdomain.com>`           |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no         | Enables "Continue with Google"                         |
+| `PUBLIC_URL`                                | production | Used in link previews and exported invite links        |
+| `INVITE_VERIFY_LIMIT`                       | no         | Invite-code attempts per IP per 15 min (default 10)    |
+
 ## Public API
 
 | Method   | Path                                            | Notes                                  |
@@ -75,6 +109,7 @@ service) and build on every PR.
 0. **Foundation** ✅: monorepo, TypeScript, lint/format/test, CI, Docker Postgres
 1. **API + DB** ✅: Prisma schema, seed, public wedding endpoint, invite-code RSVP, link previews
 2. **Public site rebuild** ✅: template design, data-driven, themed, Tailwind, accessible RSVP flow
-3. **Auth + agency admin**: Auth.js (magic link + Google), wedding/guest management
+3. **Auth + agency admin**: 3a ✅ sign-in, roles, weddings, guests/codes/import/QR, access, team ·
+   3b content editors (events, story, party, sponsors), photo uploads, theme picker
 4. **Couple dashboard**: RSVP summary, guest table, CSV export, notifications
 5. **Production hardening**: Railway deploy, backups, Sentry, custom domains

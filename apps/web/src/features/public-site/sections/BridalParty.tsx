@@ -13,7 +13,7 @@ export function BridalParty({ groups }: { groups: PartyGroupDto[] }) {
     <section
       id="party"
       aria-label="Bridal party"
-      className="mx-auto max-w-7xl space-y-8 px-4 pb-20 sm:px-12 sm:pb-24"
+      className="mx-auto max-w-7xl space-y-8 px-4 py-20 sm:px-12 sm:py-24"
     >
       {groups.map((group, i) => (
         <div

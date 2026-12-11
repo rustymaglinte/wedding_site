@@ -1,5 +1,6 @@
 import { forwardRef, useId, type ComponentPropsWithoutRef, type ReactNode } from 'react';
 import clsx from 'clsx';
+import { buttonClass, type ButtonSize, type ButtonVariant } from './button-styles';
 
 const controlClass =
   'block w-full rounded-lg border border-rule/60 bg-surface px-4 py-3 text-base text-ink placeholder:text-muted/70 transition-colors focus:border-ink focus:outline-none focus:ring-1 focus:ring-ink aria-[invalid=true]:border-danger';
@@ -66,19 +67,13 @@ export const TextArea = forwardRef<HTMLTextAreaElement, ComponentPropsWithoutRef
 export function Button({
   className,
   variant = 'primary',
+  size = 'md',
   ...props
-}: ComponentPropsWithoutRef<'button'> & { variant?: 'primary' | 'link' }) {
-  return (
-    <button
-      className={clsx(
-        variant === 'primary'
-          ? 'inline-flex h-12 items-center justify-center rounded-2xl bg-accent px-8 font-display text-sm font-bold tracking-wide text-accent-ink transition-colors hover:bg-ink/80 disabled:cursor-not-allowed disabled:opacity-60'
-          : 'text-sm underline underline-offset-4 hover:text-muted',
-        className,
-      )}
-      {...props}
-    />
-  );
+}: ComponentPropsWithoutRef<'button'> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+}) {
+  return <button className={clsx(buttonClass(variant, size), className)} {...props} />;
 }
 
 /** Screen-reader + visual error summary for API errors. */

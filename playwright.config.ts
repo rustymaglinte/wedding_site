@@ -34,6 +34,8 @@ export default defineConfig({
           WEB_DIST_DIR: 'apps/web/dist',
           NODE_ENV: 'development',
           LOG_LEVEL: 'warn',
+          // The suite makes many code attempts from one IP; production keeps the default (10).
+          INVITE_VERIFY_LIMIT: '1000',
           DATABASE_URL:
             process.env.DATABASE_URL ?? 'postgresql://wedding:wedding@localhost:5432/wedding',
           AUTH_SECRET: process.env.AUTH_SECRET ?? 'e2e-secret-that-is-at-least-32-characters',

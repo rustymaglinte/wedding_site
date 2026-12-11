@@ -1,7 +1,6 @@
 import type { PublicWeddingDto } from '@wedding/shared';
+import { AGENCY_NAME } from '../../../lib/brand';
 import { formatLongDate } from '../../../lib/dates';
-
-const AGENCY_NAME = import.meta.env.VITE_AGENCY_NAME ?? 'Wedding Agency';
 
 export function Footer({ wedding }: { wedding: PublicWeddingDto }) {
   const event = wedding.events[0];

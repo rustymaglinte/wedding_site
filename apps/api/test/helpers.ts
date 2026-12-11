@@ -1,5 +1,9 @@
+import { randomBytes } from 'node:crypto';
+import request from 'supertest';
 import { createApp } from '../src/app';
 import { loadEnv, type Env } from '../src/config/env';
+import type { UserRole } from '../src/generated/prisma/client';
+import { MemoryMailer } from '../src/lib/mailer';
 import { createPrisma, type Db } from '../src/lib/prisma';
 
 export function testEnv(overrides: Record<string, string> = {}): Env {
@@ -16,8 +20,35 @@ export function testEnv(overrides: Record<string, string> = {}): Env {
 export function createTestContext(overrides: Record<string, string> = {}) {
   const env = testEnv(overrides);
   const db = createPrisma(env.DATABASE_URL);
-  const app = createApp({ env, db });
-  return { env, db, app };
+  const mailer = new MemoryMailer();
+  const app = createApp({ env, db, mailer });
+  return { env, db, app, mailer };
+}
+
+/** Auth.js database-session cookie name over plain HTTP (tests aren't HTTPS). */
+export const SESSION_COOKIE = 'authjs.session-token';
+
+/**
+ * Creates a user (if needed) and a session for them, returning a supertest agent
+ * that sends the session cookie. Fast path for tests that aren't about sign-in itself.
+ */
+export async function signedInAgent(
+  app: Parameters<typeof request.agent>[0],
+  db: Db,
+  { email, role = 'STAFF' }: { email: string; role?: UserRole },
+) {
+  const user = await db.user.upsert({
+    where: { email },
+    create: { email, role },
+    update: { role },
+  });
+  const sessionToken = randomBytes(32).toString('hex');
+  await db.session.create({
+    data: { sessionToken, userId: user.id, expires: new Date(Date.now() + 86_400_000) },
+  });
+  const agent = request.agent(app);
+  agent.set('Cookie', `${SESSION_COOKIE}=${sessionToken}`);
+  return { agent, user };
 }
 
 /** Empties every application table (fast, keeps the schema and migrations). */

@@ -1,3 +1,4 @@
+import type { ExpressAuthConfig } from '@auth/express';
 import { Router, type CookieOptions, type Request } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import {
@@ -11,6 +12,7 @@ import type { Env } from '../../config/env';
 import { unauthorized } from '../../lib/errors';
 import { createSignedToken, verifySignedToken } from '../../lib/signed-token';
 import { validateBody } from '../../middleware/validate';
+import { isStaff, loadUser } from '../auth/auth.middleware';
 import type { PublicService } from './public.service';
 
 export const INVITE_COOKIE = 'wedding_invite';
@@ -23,7 +25,11 @@ interface InviteClaims {
 
 type SlugParams = { slug: string };
 
-export function createPublicRouter(env: Env, service: PublicService) {
+export function createPublicRouter(
+  env: Env,
+  service: PublicService,
+  authConfig: ExpressAuthConfig,
+) {
   const router = Router({ mergeParams: true });
 
   const cookieOptions: CookieOptions = {
@@ -67,8 +73,11 @@ export function createPublicRouter(env: Env, service: PublicService) {
     return invitationId;
   }
 
-  router.get('/weddings/:slug', async (req: Request<SlugParams>, res) => {
-    res.json(await service.getWedding(req.params.slug));
+  // Staff (signed in) can preview drafts and archived weddings.
+  router.get('/weddings/:slug', loadUser(authConfig), async (req: Request<SlugParams>, res) => {
+    const includeDrafts = req.user ? isStaff(req.user.role) : false;
+    if (includeDrafts) res.set('Cache-Control', 'private, no-store');
+    res.json(await service.getWedding(req.params.slug, { includeDrafts }));
   });
 
   router.post(

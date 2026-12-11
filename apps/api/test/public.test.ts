@@ -4,7 +4,7 @@ import path from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import type { InvitationViewDto } from '@wedding/shared';
-import { createTestContext, createWeddingFixture, resetDb } from './helpers';
+import { createTestContext, createWeddingFixture, resetDb, signedInAgent } from './helpers';
 
 const { app, db } = createTestContext();
 
@@ -55,6 +55,20 @@ describe('GET /api/public/weddings/:slug', () => {
   it.each(['DRAFT', 'ARCHIVED'] as const)('hides %s weddings', async (status) => {
     await createWeddingFixture(db, { status });
     expect((await request(app).get('/api/public/weddings/ana-ben')).status).toBe(404);
+  });
+
+  it('lets signed-in staff preview a draft, but not couples or guests', async () => {
+    await createWeddingFixture(db, { status: 'DRAFT' });
+    const { agent: staff } = await signedInAgent(app, db, {
+      email: 's@agency.test',
+      role: 'STAFF',
+    });
+    const preview = await staff.get('/api/public/weddings/ana-ben');
+    expect(preview.status).toBe(200);
+    expect(preview.headers['cache-control']).toBe('private, no-store');
+
+    const { agent: client } = await signedInAgent(app, db, { email: 'c@x.test', role: 'CLIENT' });
+    expect((await client.get('/api/public/weddings/ana-ben')).status).toBe(404);
   });
 
   it('404s for an unknown slug', async () => {

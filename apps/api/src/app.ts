@@ -1,10 +1,16 @@
+import { ExpressAuth } from '@auth/express';
 import cookieParser from 'cookie-parser';
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import type { Env } from './config/env';
+import { createMailer, type Mailer } from './lib/mailer';
 import type { Db } from './lib/prisma';
 import { errorHandler, notFoundHandler } from './middleware/error-handler';
+import { createAdminRouter } from './modules/admin/admin.routes';
+import { AUTH_BASE_PATH, createAuthConfig } from './modules/auth/auth.config';
+import { loadUser } from './modules/auth/auth.middleware';
 import { createPublicRouter } from './modules/public/public.routes';
 import { PublicService } from './modules/public/public.service';
 import { createSpaRouter } from './modules/spa/spa';
@@ -12,9 +18,11 @@ import { createSpaRouter } from './modules/spa/spa';
 export interface AppDeps {
   env: Env;
   db: Db;
+  /** Defaults to SMTP (EMAIL_SERVER) or, in development, console output. */
+  mailer?: Mailer;
 }
 
-export function createApp({ env, db }: AppDeps) {
+export function createApp({ env, db, mailer = createMailer(env) }: AppDeps) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -43,6 +51,8 @@ export function createApp({ env, db }: AppDeps) {
       },
     }),
   );
+  // Admin requests may carry a whole guest list (spreadsheet import); everything else is small.
+  app.use('/api/admin', express.json({ limit: '2mb' }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
@@ -51,8 +61,24 @@ export function createApp({ env, db }: AppDeps) {
     res.json({ status: 'ok' });
   });
 
+  // ── Auth.js: sign-in (email link / Google), callbacks, session, sign-out ──
+  const authConfig = createAuthConfig({ env, db, mailer });
+  app.use(
+    `${AUTH_BASE_PATH}/signin`,
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      limit: 10,
+      standardHeaders: 'draft-8',
+      legacyHeaders: false,
+      skip: (req) => req.method !== 'POST', // only throttle sending sign-in emails
+      message: { error: 'Too many sign-in attempts. Please wait a few minutes.' },
+    }),
+  );
+  app.use(AUTH_BASE_PATH, ExpressAuth(authConfig));
+
   const publicService = new PublicService(db);
-  app.use('/api/public', createPublicRouter(env, publicService));
+  app.use('/api/public', createPublicRouter(env, publicService, authConfig));
+  app.use('/api/admin', loadUser(authConfig), createAdminRouter(env, db));
   app.use('/api', notFoundHandler);
 
   const spa = createSpaRouter(env, publicService);
