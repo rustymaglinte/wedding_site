@@ -10,6 +10,7 @@ interface Props {
   slug: string;
   timezone: string;
   invitation: AdminInvitationDto;
+  permissions: { edit: boolean; delete: boolean };
   onEdit: () => void;
   onClose: () => void;
 }
@@ -20,6 +21,7 @@ export function InvitationDetails({
   slug,
   timezone,
   invitation,
+  permissions,
   onEdit,
   onClose,
 }: Props) {
@@ -121,34 +123,42 @@ export function InvitationDetails({
         </section>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-frame pt-6">
-        <Button type="button" variant="solid" size="sm" onClick={onEdit}>
-          Edit invitation
-        </Button>
-        <ConfirmButton
-          label="New code"
-          className="h-9 rounded-xl border border-rule/60 px-3 text-sm font-semibold hover:bg-panel"
-          title="Issue a new code?"
-          message={
+      {(permissions.edit || permissions.delete) && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-frame pt-6">
+          {permissions.edit && (
             <>
-              <strong>{invitation.code}</strong> will stop working immediately, including any
-              printed cards or links already sent. Replies so far are kept.
+              <Button type="button" variant="solid" size="sm" onClick={onEdit}>
+                Edit invitation
+              </Button>
+              <ConfirmButton
+                label="New code"
+                className="h-9 rounded-xl border border-rule/60 px-3 text-sm font-semibold hover:bg-panel"
+                title="Issue a new code?"
+                message={
+                  <>
+                    <strong>{invitation.code}</strong> will stop working immediately, including any
+                    printed cards or links already sent. Replies so far are kept.
+                  </>
+                }
+                confirmLabel="Issue new code"
+                onConfirm={() => regenerate.mutateAsync(invitation.id)}
+              />
             </>
-          }
-          confirmLabel="Issue new code"
-          onConfirm={() => regenerate.mutateAsync(invitation.id)}
-        />
-        <ConfirmButton
-          label="Delete"
-          className="ml-auto h-9 rounded-xl px-3 text-sm font-semibold text-danger hover:bg-rose-50"
-          title={`Delete ${invitation.householdName}?`}
-          message="This removes the invitation, its guests and their replies. This can’t be undone."
-          onConfirm={async () => {
-            await remove.mutateAsync(invitation.id);
-            onClose();
-          }}
-        />
-      </div>
+          )}
+          {permissions.delete && (
+            <ConfirmButton
+              label="Delete"
+              className="ml-auto h-9 rounded-xl px-3 text-sm font-semibold text-danger hover:bg-rose-50"
+              title={`Delete ${invitation.householdName}?`}
+              message="This removes the invitation, its guests and their replies. This can’t be undone."
+              onConfirm={async () => {
+                await remove.mutateAsync(invitation.id);
+                onClose();
+              }}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

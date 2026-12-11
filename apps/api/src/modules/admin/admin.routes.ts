@@ -10,6 +10,7 @@ import {
   partySchema,
   storySchema,
   updateMediaSchema,
+  updateMembershipSchema,
   createInvitationSchema,
   createStaffSchema,
   createWeddingSchema,
@@ -74,6 +75,8 @@ export function createAdminRouter(env: Env, db: Db, storage: Storage) {
   const staff = requireRole('ADMIN', 'STAFF');
   const admin = requireRole('ADMIN');
   const weddingAccess = requireWeddingAccess(db);
+  // Guest-list changes: staff, or the couple themselves (OWNER), not viewers.
+  const canManageGuests = requireWeddingAccess(db, { ownerOnly: true });
 
   router.use(requireSameOrigin, requireUser);
 
@@ -138,7 +141,7 @@ export function createAdminRouter(env: Env, db: Db, storage: Storage) {
 
   router.post(
     '/weddings/:weddingId/invitations',
-    staff,
+    canManageGuests,
     validateBody(createInvitationSchema),
     async (req: Request<W, unknown, CreateInvitationOutput>, res) => {
       res.status(201).json(await invitations.create(req.params.weddingId, req.body));
@@ -147,7 +150,7 @@ export function createAdminRouter(env: Env, db: Db, storage: Storage) {
 
   router.post(
     '/weddings/:weddingId/invitations/import',
-    staff,
+    canManageGuests,
     validateBody(importInvitationsSchema),
     async (req: Request<W, unknown, { rows: CreateInvitationOutput[] }>, res) => {
       const created = await invitations.import(req.params.weddingId, req.body.rows);
@@ -157,7 +160,7 @@ export function createAdminRouter(env: Env, db: Db, storage: Storage) {
 
   router.patch(
     '/weddings/:weddingId/invitations/:invitationId',
-    staff,
+    canManageGuests,
     validateBody(updateInvitationSchema),
     async (req: Request<WI, unknown, UpdateInvitationOutput>, res) => {
       const { weddingId, invitationId } = req.params;
@@ -167,7 +170,7 @@ export function createAdminRouter(env: Env, db: Db, storage: Storage) {
 
   router.post(
     '/weddings/:weddingId/invitations/:invitationId/regenerate-code',
-    staff,
+    canManageGuests,
     async (req: Request<WI>, res) => {
       const { weddingId, invitationId } = req.params;
       res.json(await invitations.regenerateCode(weddingId, invitationId));
@@ -243,6 +246,17 @@ export function createAdminRouter(env: Env, db: Db, storage: Storage) {
   );
 
   // ── Couple access ──────────────────────────────────────────────────────────
+
+  // A member's own preferences (any member, incl. viewers).
+  router.patch(
+    '/weddings/:weddingId/membership',
+    validateBody(updateMembershipSchema),
+    async (req: Request<W, unknown, { notifyOnRsvp: boolean }>, res) => {
+      res.json(
+        await people.updateMyMembership(req.user!, req.params.weddingId, req.body.notifyOnRsvp),
+      );
+    },
+  );
 
   router.get('/weddings/:weddingId/members', staff, async (req: Request<W>, res) => {
     res.json(await people.listMembers(req.params.weddingId));

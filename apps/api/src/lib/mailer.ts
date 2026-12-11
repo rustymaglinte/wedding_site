@@ -53,7 +53,7 @@ export function createMailer(env: Env): Mailer {
   );
 }
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export function signInEmail(url: string, agencyName: string): Omit<MailMessage, 'to'> {
   const agency = escapeHtml(agencyName);

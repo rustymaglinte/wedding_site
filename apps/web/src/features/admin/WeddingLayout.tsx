@@ -63,7 +63,7 @@ export function WeddingLayout() {
 
       <nav
         aria-label="Wedding sections"
-        className="mb-8 flex gap-1 overflow-x-auto border-b border-frame"
+        className="relative mb-8 flex gap-1 overflow-x-auto border-b border-frame"
       >
         {tabs.map((tab) => (
           <NavLink

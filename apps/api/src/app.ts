@@ -15,6 +15,7 @@ import { AUTH_BASE_PATH, createAuthConfig } from './modules/auth/auth.config';
 import { loadUser } from './modules/auth/auth.middleware';
 import { createPublicRouter } from './modules/public/public.routes';
 import { PublicService } from './modules/public/public.service';
+import { notifyCoupleOfRsvp } from './modules/public/rsvp-notifier';
 import { createSpaRouter } from './modules/spa/spa';
 
 export interface AppDeps {
@@ -86,7 +87,12 @@ export function createApp({
   app.use(AUTH_BASE_PATH, ExpressAuth(authConfig));
 
   const publicService = new PublicService(db);
-  app.use('/api/public', createPublicRouter(env, publicService, authConfig));
+  app.use(
+    '/api/public',
+    createPublicRouter(env, publicService, authConfig, (event) =>
+      notifyCoupleOfRsvp(db, mailer, { ...event, agencyName: env.AGENCY_NAME }),
+    ),
+  );
   app.use('/api/admin', loadUser(authConfig), createAdminRouter(env, db, storage));
 
   // Locally stored photos (in production with STORAGE_DRIVER=s3 they're served by the bucket).

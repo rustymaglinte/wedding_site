@@ -5,6 +5,7 @@ import {
   submitRsvpSchema,
   verifyInvitationSchema,
   type ApiErrorBody,
+  type InvitationViewDto,
   type SubmitRsvpInput,
   type VerifyInvitationInput,
 } from '@wedding/shared';
@@ -25,10 +26,20 @@ interface InviteClaims {
 
 type SlugParams = { slug: string };
 
+export interface RsvpEvent {
+  invitationId: string;
+  view: InvitationViewDto;
+  isUpdate: boolean;
+  message?: string;
+  baseUrl: string;
+}
+
 export function createPublicRouter(
   env: Env,
   service: PublicService,
   authConfig: ExpressAuthConfig,
+  /** Called after a successful RSVP (e.g. to email the couple). Must not throw into the request. */
+  onRsvp?: (event: RsvpEvent) => Promise<void>,
 ) {
   const router = Router({ mergeParams: true });
 
@@ -113,7 +124,19 @@ export function createPublicRouter(
     writeLimiter,
     validateBody(submitRsvpSchema),
     async (req: Request<SlugParams, unknown, SubmitRsvpInput>, res) => {
-      res.json(await service.submitRsvp(requireInvite(req), req.body));
+      const invitationId = requireInvite(req);
+      const { view, isUpdate } = await service.submitRsvp(invitationId, req.body);
+      res.json(view);
+      // After responding: a slow or failing mail server never delays or breaks the guest's RSVP.
+      if (onRsvp) {
+        const baseUrl = (env.PUBLIC_URL ?? `${req.protocol}://${req.get('host')}`).replace(
+          /\/$/,
+          '',
+        );
+        onRsvp({ invitationId, view, isUpdate, message: req.body.message, baseUrl }).catch((err) =>
+          req.log.error({ err }, 'RSVP notification failed'),
+        );
+      }
     },
   );
 

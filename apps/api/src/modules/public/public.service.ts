@@ -73,7 +73,7 @@ export class PublicService {
     invitationId: string,
     input: SubmitRsvpInput,
     now = new Date(),
-  ): Promise<InvitationViewDto> {
+  ): Promise<{ view: InvitationViewDto; isUpdate: boolean }> {
     const invitation = await this.db.invitation.findUnique({
       where: { id: invitationId },
       include: {
@@ -169,6 +169,9 @@ export class PublicService {
       await tx.invitation.update({ where: { id: invitationId }, data: { respondedAt: now } });
     });
 
-    return this.getInvitationView(invitationId);
+    return {
+      view: await this.getInvitationView(invitationId),
+      isUpdate: invitation.respondedAt !== null,
+    };
   }
 }

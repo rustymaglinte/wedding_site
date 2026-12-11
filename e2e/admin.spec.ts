@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { deleteWedding, signIn } from './helpers';
+import { deleteWedding, query, signIn } from './helpers';
 
 test.describe('agency admin', () => {
   test.skip(({ isMobile }) => isMobile, 'admin flows run on desktop');
@@ -23,7 +23,8 @@ test.describe('agency admin', () => {
     await signIn(context, baseURL!, 'e2e-couple@example.com', 'CLIENT');
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/dashboard$/);
-    await expect(page.getByRole('heading', { name: 'Welcome!' })).toBeVisible();
+    // Not linked to a wedding yet, so the dashboard explains what to do.
+    await expect(page.getByRole('heading', { name: 'Almost there' })).toBeVisible();
   });
 
   test('staff create a wedding, add and import guests, publish, and a guest RSVPs', async ({
@@ -114,5 +115,31 @@ test.describe('agency admin', () => {
     const details = page.getByRole('dialog', { name: 'The Reyes Family' });
     await expect(details.getByRole('img', { name: /QR code/ })).toBeVisible();
     await expect(details.getByText(`/w/${slug}/rsvp?code=${code}`)).toBeVisible();
+  });
+});
+
+test.describe('mobile layout', () => {
+  test.skip(({ isMobile }) => !isMobile, 'phone-sized screens only');
+
+  test('no page scrolls sideways on a phone', async ({ page, context, baseURL }) => {
+    const [wedding] = await query<{ id: string }>(
+      `SELECT id FROM weddings WHERE slug = 'angelina-brad'`,
+    );
+    await signIn(context, baseURL!, 'e2e-mobile@agency.test', 'ADMIN');
+    for (const path of [
+      '/w/angelina-brad',
+      '/admin',
+      `/admin/weddings/${wedding!.id}`,
+      `/admin/weddings/${wedding!.id}/content`,
+      `/dashboard/${wedding!.id}`,
+    ]) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+      const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(scrollWidth, `${path} overflows horizontally`).toBeLessThanOrEqual(clientWidth);
+    }
   });
 });

@@ -138,7 +138,7 @@ describe('admin API access control', () => {
     expect((await agent.get('/api/admin/me')).status).toBe(401);
   });
 
-  it('limits couples (CLIENT) to their own wedding, read-only', async () => {
+  it('limits couples (CLIENT) to their own wedding', async () => {
     const { a, b } = await weddings();
     const { agent, user } = await signedInAgent(app, db, {
       email: 'couple@a.test',
@@ -155,10 +155,19 @@ describe('admin API access control', () => {
     expect((await agent.patch(`/api/admin/weddings/${a.id}`).send({ headline: 'x' })).status).toBe(
       403,
     );
+    // Since Phase 4 the couple (OWNER) manages their own guest list…
     expect(
       (
         await agent
           .post(`/api/admin/weddings/${a.id}/invitations`)
+          .send({ householdName: 'X', guests: ['X'] })
+      ).status,
+    ).toBe(201);
+    // …but not another couple's.
+    expect(
+      (
+        await agent
+          .post(`/api/admin/weddings/${b.id}/invitations`)
           .send({ householdName: 'X', guests: ['X'] })
       ).status,
     ).toBe(403);

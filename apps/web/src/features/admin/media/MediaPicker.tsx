@@ -169,7 +169,7 @@ function PickerBody({
           No photos yet. Upload some to get started.
         </p>
       ) : (
-        <ul className="grid max-h-[55vh] grid-cols-2 gap-3 overflow-y-auto p-1 sm:grid-cols-3 lg:grid-cols-5">
+        <ul className="relative grid max-h-[55vh] grid-cols-2 gap-3 overflow-y-auto p-1 sm:grid-cols-3 lg:grid-cols-5">
           {media.data?.map((m) => {
             const position = selected.indexOf(m.id);
             const isSelected = position >= 0;

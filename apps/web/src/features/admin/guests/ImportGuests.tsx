@@ -80,7 +80,7 @@ export function ImportGuests({ weddingId, onDone }: { weddingId: string; onDone:
               </span>
             )}
           </p>
-          <div className="max-h-80 overflow-auto rounded-xl border border-frame">
+          <div className="relative max-h-80 overflow-auto rounded-xl border border-frame">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-panel text-xs uppercase tracking-wider text-muted">
                 <tr>

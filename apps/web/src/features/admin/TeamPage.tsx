@@ -44,7 +44,7 @@ export function TeamPage() {
         <FormAlert>{((update.error ?? remove.error) as Error).message}</FormAlert>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border border-frame bg-surface">
+      <div className="relative overflow-x-auto rounded-2xl border border-frame bg-surface">
         <table className="w-full min-w-[36rem] text-left text-sm">
           <caption className="sr-only">Team members</caption>
           <thead className="border-b border-frame text-xs uppercase tracking-wider text-muted">

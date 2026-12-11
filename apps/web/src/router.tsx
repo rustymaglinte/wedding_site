@@ -8,6 +8,7 @@ const DEMO_SLUG = 'angelina-brad';
 // Admin, sign-in and dashboard code is split out so wedding guests never download it.
 const admin = () => import('./features/admin/routes');
 const auth = () => import('./features/auth/LoginPage');
+const dashboard = () => import('./features/dashboard/routes');
 
 export const router = createBrowserRouter([
   {
@@ -26,9 +27,30 @@ export const router = createBrowserRouter([
       },
       {
         path: '/dashboard',
-        lazy: async () => ({
-          Component: (await import('./features/dashboard/DashboardPage')).DashboardPage,
-        }),
+        lazy: async () => ({ Component: (await dashboard()).RequireUser }),
+        children: [
+          { index: true, lazy: async () => ({ Component: (await dashboard()).DashboardHome }) },
+          {
+            path: ':weddingId',
+            lazy: async () => ({ Component: (await dashboard()).DashboardLayout }),
+            children: [
+              { index: true, lazy: async () => ({ Component: (await dashboard()).RepliesPage }) },
+              {
+                path: 'messages',
+                lazy: async () => ({ Component: (await dashboard()).MessagesPage }),
+              },
+              {
+                path: 'settings',
+                lazy: async () => ({ Component: (await dashboard()).SettingsPage }),
+              },
+            ],
+          },
+          // Printable code cards for the couple (same sheet as the admin's).
+          {
+            path: ':weddingId/print',
+            lazy: async () => ({ Component: (await dashboard()).PrintCardsPage }),
+          },
+        ],
       },
       {
         path: '/admin',

@@ -187,6 +187,7 @@ export type AddMemberInput = z.input<typeof addMemberSchema>;
 export interface MemberDto {
   id: string;
   role: MemberRole;
+  notifyOnRsvp: boolean;
   user: { id: string; email: string; name: string | null; lastSignInAt: string | null };
 }
 
@@ -211,5 +212,16 @@ export interface UserDto {
 }
 
 export interface MeDto extends UserDto {
-  weddings: { id: string; slug: string; partner1: string; partner2: string; role: MemberRole }[];
+  weddings: {
+    id: string;
+    slug: string;
+    partner1: string;
+    partner2: string;
+    role: MemberRole;
+    notifyOnRsvp: boolean;
+  }[];
 }
+
+/** A couple member's own preferences for a wedding. */
+export const updateMembershipSchema = z.object({ notifyOnRsvp: z.boolean() });
+export type UpdateMembershipInput = z.input<typeof updateMembershipSchema>;

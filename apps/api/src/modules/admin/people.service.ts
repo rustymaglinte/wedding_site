@@ -36,8 +36,22 @@ export class PeopleService {
     });
     return {
       ...toUserDto(row),
-      weddings: row.memberships.map((m) => ({ ...m.wedding, role: m.role })),
+      weddings: row.memberships.map((m) => ({
+        ...m.wedding,
+        role: m.role,
+        notifyOnRsvp: m.notifyOnRsvp,
+      })),
     };
+  }
+
+  /** A member updates their own preferences for a wedding (e.g. RSVP emails). */
+  async updateMyMembership(user: SessionUser, weddingId: string, notifyOnRsvp: boolean) {
+    const member = await this.db.weddingMember.findUnique({
+      where: { weddingId_userId: { weddingId, userId: user.id } },
+    });
+    if (!member) throw notFound('You’re not a member of this wedding');
+    await this.db.weddingMember.update({ where: { id: member.id }, data: { notifyOnRsvp } });
+    return { notifyOnRsvp };
   }
 
   // ── Couple access to a wedding ────────────────────────────────────────────
@@ -60,6 +74,7 @@ export class PeopleService {
     return members.map((m) => ({
       id: m.id,
       role: m.role,
+      notifyOnRsvp: m.notifyOnRsvp,
       user: {
         id: m.user.id,
         email: m.user.email,

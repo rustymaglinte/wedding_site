@@ -4,8 +4,8 @@ A done-for-you wedding website platform (working name: **Wedding Agency**). The 
 edits each couple's site, couples see their RSVPs in a dashboard, and guests RSVP with a personal
 invite code.
 
-> **Status:** Phases 0–3 are complete (foundation, API + database, public site, sign-in, guest
-> management, content editing, photos and themes). See the roadmap below.
+> **Status:** Phases 0–4 are complete (foundation, API + database, public site, agency admin,
+> couple dashboard). Phase 5 (production hardening) is next.
 
 ## Repository layout
 
@@ -86,7 +86,20 @@ service) and build on every PR.
 - **Couple access:** give the couple (or parents) sign-in access to their wedding
 - **Team (admins):** add staff/admins; you can't remove yourself, so there's always an admin
 
-Roles: `ADMIN` (everything), `STAFF` (all weddings), `CLIENT` (the couple; dashboard in Phase 4).
+Roles: `ADMIN` (everything), `STAFF` (all weddings), `CLIENT` (a couple's side, per wedding:
+`OWNER` manages guests, `VIEWER` is read-only).
+
+## Couple dashboard (`/dashboard`)
+
+Couples sign in the same way as staff (emailed link) and land on their wedding:
+
+- **Replies:** stats, meal counts, searchable guest list with codes, links and QR codes, CSV
+  export, printable code cards. Owners can add, import and edit guests and issue new codes;
+  deleting invitations and editing the site stay with the agency.
+- **Messages:** every note guests left with their RSVP, newest first.
+- **Settings:** each person chooses whether to get an email when a guest replies or changes their
+  reply (on by default). Emails are sent after the RSVP is saved, so a mail problem never blocks
+  a guest.
 
 ## Environment variables (`apps/api/.env`)
 
@@ -127,5 +140,5 @@ Roles: `ADMIN` (everything), `STAFF` (all weddings), `CLIENT` (the couple; dashb
 2. **Public site rebuild** ✅: template design, data-driven, themed, Tailwind, accessible RSVP flow
 3. **Auth + agency admin** ✅: sign-in, roles, weddings, guests/codes/import/QR, access, team,
    content editors, photo uploads, theme picker
-4. **Couple dashboard**: RSVP summary, guest table, CSV export, notifications
+4. **Couple dashboard** ✅: RSVP summary, guest list, messages, CSV export, RSVP email notifications
 5. **Production hardening**: Railway deploy, backups, Sentry, custom domains

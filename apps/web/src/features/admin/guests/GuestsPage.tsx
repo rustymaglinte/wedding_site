@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import type { AdminInvitationDto, RsvpStatus } from '@wedding/shared';
+import type { AdminInvitationDto, RsvpStatus, WeddingDetailDto } from '@wedding/shared';
 import { buttonClass } from '../../../components/ui/button-styles';
 import { Button, FormAlert, Select, TextInput } from '../../../components/ui/form';
 import { invitationsCsvUrl, useInvitations } from '../api';
@@ -26,8 +26,50 @@ const matches = (inv: AdminInvitationDto, q: string) =>
     .toLowerCase()
     .includes(q.toLowerCase());
 
+export interface GuestListPermissions {
+  /** Add, import and edit invitations; issue new codes. */
+  edit: boolean;
+  /** Delete invitations (agency only). */
+  delete: boolean;
+}
+
+/** The admin's Guests & RSVPs tab: the shared list with full permissions. */
 export function GuestsPage() {
   const { wedding } = useWeddingContext();
+  return (
+    <GuestList
+      wedding={wedding}
+      permissions={{ edit: true, delete: true }}
+      notice={
+        wedding.status !== 'PUBLISHED' && (
+          <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
+            This wedding is a <strong>{wedding.status.toLowerCase()}</strong>, so guests can’t open
+            the site or RSVP yet. Publish it from{' '}
+            <Link to="details" className="font-semibold underline underline-offset-4">
+              Details
+            </Link>{' '}
+            when it’s ready.
+          </div>
+        )
+      }
+    />
+  );
+}
+
+/**
+ * Reply stats, meal counts and the searchable guest list with invite codes.
+ * Shared by the agency admin and the couple dashboard; `permissions` decides
+ * which actions are offered (the API enforces the same rules).
+ */
+export function GuestList({
+  wedding,
+  permissions,
+  notice,
+}: {
+  wedding: WeddingDetailDto;
+  permissions: GuestListPermissions;
+  notice?: ReactNode;
+}) {
   const list = useInvitations(wedding.id);
   const [panel, setPanel] = useState<Panel>(null);
   const [query, setQuery] = useState('');
@@ -51,16 +93,7 @@ export function GuestsPage() {
 
   return (
     <>
-      {wedding.status !== 'PUBLISHED' && (
-        <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
-          This wedding is a <strong>{wedding.status.toLowerCase()}</strong>, so guests can’t open
-          the site or RSVP yet. Publish it from{' '}
-          <Link to="details" className="font-semibold underline underline-offset-4">
-            Details
-          </Link>{' '}
-          when it’s ready.
-        </div>
-      )}
+      {notice}
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Stat label="Invitations" value={stats.invitations} hint={`${stats.responded} replied`} />
@@ -111,12 +144,16 @@ export function GuestsPage() {
               Print code cards
             </Link>
           )}
-          <Button variant="secondary" size="sm" onClick={() => setPanel({ kind: 'import' })}>
-            Import spreadsheet
-          </Button>
-          <Button variant="solid" size="sm" onClick={() => setPanel({ kind: 'add' })}>
-            Add invitation
-          </Button>
+          {permissions.edit && (
+            <>
+              <Button variant="secondary" size="sm" onClick={() => setPanel({ kind: 'import' })}>
+                Import spreadsheet
+              </Button>
+              <Button variant="solid" size="sm" onClick={() => setPanel({ kind: 'add' })}>
+                Add invitation
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -128,7 +165,7 @@ export function GuestsPage() {
       ) : filtered.length === 0 ? (
         <EmptyState title="No matches">Try a different search or filter.</EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-frame bg-surface">
+        <div className="relative overflow-x-auto rounded-2xl border border-frame bg-surface">
           <table className="w-full min-w-[44rem] text-left text-sm">
             <caption className="sr-only">Invitations ({filtered.length})</caption>
             <thead className="border-b border-frame text-xs uppercase tracking-wider text-muted">
@@ -193,13 +230,15 @@ export function GuestsPage() {
                     <RsvpStatusBadge status={inv.status} />
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => setPanel({ kind: 'edit', id: inv.id })}
-                      className="text-sm font-semibold text-muted underline-offset-4 hover:text-ink hover:underline"
-                    >
-                      Edit<span className="sr-only"> {inv.householdName}</span>
-                    </button>
+                    {permissions.edit && (
+                      <button
+                        type="button"
+                        onClick={() => setPanel({ kind: 'edit', id: inv.id })}
+                        className="text-sm font-semibold text-muted underline-offset-4 hover:text-ink hover:underline"
+                      >
+                        Edit<span className="sr-only"> {inv.householdName}</span>
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -240,6 +279,7 @@ export function GuestsPage() {
             slug={wedding.slug}
             timezone={wedding.timezone}
             invitation={selected}
+            permissions={permissions}
             onEdit={() => setPanel({ kind: 'edit', id: selected.id })}
             onClose={close}
           />

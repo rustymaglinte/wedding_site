@@ -44,18 +44,25 @@ export const isStaff = (role: UserRole) => role === 'ADMIN' || role === 'STAFF';
 
 /**
  * Staff can access every wedding; couples (CLIENT) only weddings they're members of.
+ * With `ownerOnly`, viewers (e.g. parents) are refused: only staff and OWNER members pass.
  * Reads the wedding id from `req.params[param]`.
  */
-export function requireWeddingAccess(db: Db, param = 'weddingId'): RequestHandler {
+export function requireWeddingAccess(
+  db: Db,
+  { param = 'weddingId', ownerOnly = false }: { param?: string; ownerOnly?: boolean } = {},
+): RequestHandler {
   return async (req, _res, next) => {
     if (!req.user) throw unauthorized('Please sign in');
     if (isStaff(req.user.role)) return next();
     const weddingId = String(req.params[param]);
     const member = await db.weddingMember.findUnique({
       where: { weddingId_userId: { weddingId, userId: req.user.id } },
-      select: { id: true },
+      select: { role: true },
     });
     if (!member) throw forbidden();
+    if (ownerOnly && member.role !== 'OWNER') {
+      throw forbidden('Only the couple can make changes. Ask them or your planner.');
+    }
     next();
   };
 }

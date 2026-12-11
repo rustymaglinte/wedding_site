@@ -129,10 +129,12 @@ model Wedding {
 }
 
 model WeddingMember {
-  id        String     @id @default(cuid())
-  weddingId String
-  userId    String
-  role      MemberRole @default(VIEWER)
+  id           String     @id @default(cuid())
+  weddingId    String
+  userId       String
+  role         MemberRole @default(VIEWER)
+  /// Email this person whenever a guest replies or changes their reply.
+  notifyOnRsvp Boolean    @default(true)
 
   wedding Wedding @relation(fields: [weddingId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
